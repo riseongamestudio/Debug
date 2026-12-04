@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "repository": "riseongamestudio/Debug",
+  "packages": [
+    {
+      "name": "com.riseon.debug",
+      "path": ".",
+      "namespace": "RiseOn.Debug"
+    }
+  ]
+}

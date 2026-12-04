@@ -1,0 +1,8 @@
+{
+  "name": "RiseOn.Debug.Tests",
+  "rootNamespace": "RiseOn.Debug.Tests",
+  "references": ["RiseOn.Debug", "RiseOn.Debug.Tools", "RiseOn.Debug.Editor", "RiseOn.Propositions", "RiseOn.Serializables", "RiseOn.Utils.Editor"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "defineConstraints": ["ODIN_INSPECTOR", "UNITY_INCLUDE_TESTS"]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "RiseOn.Debug.Tools",
+  "rootNamespace": "RiseOn.Debug.Tools",
+  "references": ["RiseOn.Debug", "Unity.InputSystem", "LitMotion"],
+  "defineConstraints": ["ODIN_INSPECTOR", "UNITY_EDITOR || DEBUG_TOOLS"]
+}

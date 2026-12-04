@@ -1,0 +1,10 @@
+{
+  "name": "RiseOn.Debug.PlayTests",
+  "rootNamespace": "RiseOn.Debug.PlayTests",
+  "references": ["RiseOn.Debug", "RiseOn.Debug.Tools", "Unity.InputSystem"],
+  "includePlatforms": [],
+  "overrideReferences": true,
+  "precompiledReferences": ["Sirenix.OdinInspector.Attributes.dll"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "defineConstraints": ["ODIN_INSPECTOR", "UNITY_INCLUDE_TESTS", "UNITY_EDITOR || DEBUG_TOOLS"]
+}
