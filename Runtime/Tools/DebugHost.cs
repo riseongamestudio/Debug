@@ -23,6 +23,7 @@ namespace RiseOn.Debug {
         private Vector2 tapOrigin;
         private Rect lastSafe;
         private int lastWidth, lastHeight;
+        private float nextThemeCheck;
         internal bool IsOpen => menuOpen;
         internal bool IsCapturing => capturing;
         internal bool CaptureReady => captureReady;
@@ -40,6 +41,8 @@ namespace RiseOn.Debug {
             panel = Instantiate(config.panel); panel.sortingOrder = config.sortingOrder;
             document = gameObject.AddComponent<UIDocument>(); document.panelSettings = panel; document.sortingOrder = config.sortingOrder;
             var root = document.rootVisualElement; root.pickingMode = PickingMode.Ignore; root.styleSheets.Add(config.style);
+            root.RegisterCallback<AttachToPanelEvent>(_ => RefreshTheme());
+            RefreshTheme();
             safe = new VisualElement { name = "debug-safe", pickingMode = PickingMode.Ignore }; safe.style.position = Position.Absolute; root.Add(safe);
             bubble = new Button(() => { if (!dragged) ShowMenu(!menuOpen); }) { text = "D", name = "debug-bubble" };
             bubble.AddToClassList("debug-bubble"); safe.Add(bubble);
@@ -105,9 +108,31 @@ namespace RiseOn.Debug {
         internal void ShowMenu(bool open) {
             if (capturing && open) Capture(false);
             if (menuOpen == open) return;
+            if (!open) DismissPopups();
             menuOpen = open;
             if (open && menu == null) { menu = DebugMenu.Render(config.layout, false); safe.Add(menu); menu.style.opacity = 0; }
             Animate(menu, open, ref menuMotion, () => { }); DebugToolsSdk.Changed();
+        }
+        private void RefreshTheme() {
+            var root = document.rootVisualElement;
+            var dark = DebugTheme.IsDark;
+            DebugTheme.Apply(root, dark);
+            // Unity attaches dropdowns beside the document on this host's cloned panel.
+            var panelRoot = root?.panel?.visualTree;
+            if (panelRoot == null) return;
+            if (!panelRoot.styleSheets.Contains(config.style)) panelRoot.styleSheets.Add(config.style);
+            DebugTheme.Apply(panelRoot, dark);
+        }
+        private void DismissPopups() {
+            var root = document.rootVisualElement;
+            var panelRoot = root?.panel?.visualTree;
+            if (panelRoot == null) return;
+            foreach (var scroll in panelRoot.Query<ScrollView>(className: GenericDropdownMenu.containerInnerUssClassName).ToList()) {
+                var content = scroll.contentContainer;
+                if (content.userData is not GenericDropdownMenu popup || !root.Contains(popup.targetElement)) continue;
+                // Use Unity's cancel path to release focus, callbacks, and active state.
+                using (var cancel = NavigationCancelEvent.GetPooled()) { cancel.target = content; content.SendEvent(cancel); }
+            }
         }
         private void Animate(VisualElement element, bool visible, ref MotionHandle handle, Action completed) {
             if (element == null) { completed(); return; }
@@ -132,7 +157,7 @@ namespace RiseOn.Debug {
         internal void Capture(bool active) {
             if (capturing == active) return;
             capturing = active; captureReady = false;
-            if (active) { beforeMenu = menuOpen; beforeStats = statsVisible; menuOpen = false; document.rootVisualElement.focusController?.focusedElement?.Blur(); SetStats(false); Release(safe); }
+            if (active) { DismissPopups(); beforeMenu = menuOpen; beforeStats = statsVisible; menuOpen = false; document.rootVisualElement.focusController?.focusedElement?.Blur(); SetStats(false); Release(safe); }
             else { statsVisible = beforeStats; SetStats(beforeStats); }
             if (menuMotion.IsActive()) menuMotion.Cancel();
             Animate(safe, !active, ref captureMotion, () => { captureReady = active; DebugToolsSdk.Changed(); });
@@ -141,6 +166,7 @@ namespace RiseOn.Debug {
         }
         private void Update() {
             if (!initialized) return;
+            if (Time.unscaledTime >= nextThemeCheck) { nextThemeCheck = Time.unscaledTime + .25f; RefreshTheme(); }
             if (lastSafe != Screen.safeArea || lastWidth != Screen.width || lastHeight != Screen.height || TouchScreenKeyboard.visible || keyboardVisible) RefreshGeometry();
             if (stats != null && stats.Sample(Time.unscaledDeltaTime, config.statsInterval, out var text)) { hud.text = text; RefreshGeometry(); }
             if (Touchscreen.current != null) {
@@ -161,7 +187,7 @@ namespace RiseOn.Debug {
             }
         }
 
-        private void OnApplicationPause(bool paused) { if (paused) { tapPressed = false; tapCount = 0; Release(safe); stats?.Dispose(); stats = null; } else if (initialized) { SetStats(statsVisible); RefreshGeometry(); } }
-        private void OnDestroy() { if (menuMotion.IsActive()) menuMotion.Cancel(); if (captureMotion.IsActive()) captureMotion.Cancel(); if (statsMotion.IsActive()) statsMotion.Cancel(); stats?.Dispose(); if (panel != null) Destroy(panel); if (DebugToolsSdk.host == this) { DebugToolsSdk.host = null; DebugLogs.Reset(); } }
+        private void OnApplicationPause(bool paused) { if (paused) { if (initialized) DismissPopups(); tapPressed = false; tapCount = 0; Release(safe); stats?.Dispose(); stats = null; } else if (initialized) { SetStats(statsVisible); RefreshGeometry(); } }
+        private void OnDestroy() { if (initialized && document != null) DismissPopups(); if (menuMotion.IsActive()) menuMotion.Cancel(); if (captureMotion.IsActive()) captureMotion.Cancel(); if (statsMotion.IsActive()) statsMotion.Cancel(); stats?.Dispose(); if (panel != null) Destroy(panel); if (DebugToolsSdk.host == this) { DebugToolsSdk.host = null; DebugLogs.Reset(); } }
     }
 }

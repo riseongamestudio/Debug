@@ -4,6 +4,22 @@ Thay đổi của `com.riseon.debug` theo [Keep a Changelog](https://keepachange
 
 ## [Unreleased]
 
+### Thay đổi
+
+- Dev/tester thấy menu, console, controls, bubble và HUD theo light/dark của Editor, Android/iOS và Windows Player; theme đổi ngay trong overlay đang mở mà giữ state. Player khác giữ giao diện tối.
+- Dev chỉnh nội dung bằng menu builder/attributes và sorting order trong settings (mặc định 25000, dải dev 20000–29999). Debug là công cụ non-Final nên không có View Prefab; trang settings bỏ picker Panel/USS. Apply giữ nguyên các tham chiếu Panel/USS đã lưu.
+- Người cài nhận thêm dependency module Android JNI để đọc Configuration.uiMode.
+
+### Sửa
+
+- Dev/tester bật Capture hoặc đóng menu khi đang mở Severity/typed choices: dropdown được đóng trước khi CaptureReady báo sẵn sàng, không để lại UI nhận input; host cũng đóng dropdown khi tạm dừng hoặc hủy.
+- Dev/tester thấy surface, chữ, hover và dấu chọn của dropdown theo light/dark khi đang mở và khi mở lại; theme chỉ áp lên panel riêng của Debug.
+- Dev cài Git/local nhận hướng dẫn dependency Propositions 2.1.0 theo version/registry đúng với package.json; chỉ override file: khi chủ động phát triển dependency local.
+
+### Nâng cấp
+
+- Dev nâng cấp giữ nguyên settings rồi bấm Apply: các tham chiếu Panel/USS đã lưu vẫn được giữ. Trang Debug không còn picker để gán Panel/USS mới; dự án mới dùng giao diện mặc định. Menu builder, anchors, offsets, ngân sách logs, gestures và sorting order vẫn chỉnh được. Không cần đổi code SDK/declarations hay tạo EventSystem. Việc bỏ picker đề nghị major ở bước phát hành; version package hiện giữ nguyên.
+
 ## [1.0.0] - 2026-12-04
 
 ### Thêm

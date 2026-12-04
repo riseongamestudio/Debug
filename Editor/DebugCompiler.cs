@@ -71,7 +71,7 @@ namespace RiseOn.Debug.Editor {
                 panel.sortingOrder = settings.tools.sortingOrder;
                 AssetDatabase.CreateAsset(panel, PanelPath); settings.tools.panel = panel;
             }
-            settings.tools.style = AssetDatabase.LoadAssetAtPath<StyleSheet>("Packages/com.riseon.debug/Runtime/Tools/Assets/Debug.uss");
+            if (settings.tools.style == null) settings.tools.style = AssetDatabase.LoadAssetAtPath<StyleSheet>("Packages/com.riseon.debug/Runtime/Tools/Assets/Debug.uss");
             if (settings.tools.style == null) throw new InvalidOperationException("Debug stylesheet is missing from the installed package.");
             EditorUtility.SetDirty(settings); DeferredSave.Request(settings);
             File.WriteAllText(SharedInput, BuildInput(settings), new UTF8Encoding(false));

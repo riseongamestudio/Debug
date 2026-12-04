@@ -49,8 +49,8 @@ namespace RiseOn.Debug {
         public int gestureTaps = 3;
         public float gestureInterval = 0.75f;
         public float gestureSize = 80;
-        public PanelSettings panel;
-        public StyleSheet style;
+        [HideInInspector] public PanelSettings panel;
+        [HideInInspector] public StyleSheet style;
         internal string[] Validate() {
             var issues = new List<string>(layout.Validate());
             if (sortingOrder < 20000 || sortingOrder > 29999) issues.Add("Debug sorting order must be 20000–29999.");

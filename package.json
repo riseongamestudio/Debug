@@ -15,7 +15,8 @@
     "com.unity.inputsystem": "1.19.0",
     "com.unity.modules.uielements": "1.0.0",
     "com.unity.modules.jsonserialize": "1.0.0",
-    "com.annulusgames.lit-motion": "2.0.2"
+    "com.annulusgames.lit-motion": "2.0.2",
+    "com.unity.modules.androidjni": "1.0.0"
   },
   "repository": {
     "type": "git",

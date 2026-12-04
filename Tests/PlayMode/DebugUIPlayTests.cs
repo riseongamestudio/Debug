@@ -1,0 +1,200 @@
+﻿using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+
+namespace RiseOn.Debug.Tests {
+    public class DebugUIPlayTests {
+        [UnityTest] public IEnumerator ThemeChangesUpdateOpenMenuAndControlsWithoutRebuilding() {
+            if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
+            var host = DebugToolsSdk.host;
+            var source = host.GetComponent<UIDocument>();
+            var panel = Object.Instantiate(source.panelSettings);
+            var owner = new GameObject("Debug theme test");
+            var document = owner.AddComponent<UIDocument>(); document.panelSettings = panel;
+            var root = document.rootVisualElement; root.styleSheets.Add(host.config.style);
+            var menu = DebugMenu.Render(new DebugLayout(), true);
+            root.Add(menu);
+            var button = new Button { text = "Theme action" }; menu.Add(button);
+            var input = new TextField { value = "Preserved" }; menu.Add(input);
+            var calls = 0; button.clicked += () => ++calls;
+            try {
+                foreach (var width in new[] { 300, 360 }) {
+                    root.style.width = width; root.style.height = 720;
+                    DebugTheme.Apply(root, false); yield return null; yield return null;
+                    var lightSurface = menu.resolvedStyle.backgroundColor;
+                    var lightText = input.Q(className: "unity-base-text-field__input").resolvedStyle.color;
+                    Assert.That(lightSurface.r, Is.GreaterThan(.9f)); Assert.That(lightText.r, Is.LessThan(.2f));
+                    DebugTheme.Apply(root, true); yield return null; yield return null;
+                    Assert.That(menu.resolvedStyle.backgroundColor.r, Is.LessThan(.2f));
+                    Assert.That(input.Q(className: "unity-base-text-field__input").resolvedStyle.color.r, Is.GreaterThan(.9f));
+                    Assert.That(input.value, Is.EqualTo("Preserved"));
+                    Assert.That(menu.parent, Is.SameAs(root));
+                    button.Focus();
+                    using (var submit = NavigationSubmitEvent.GetPooled()) { submit.target = button; button.SendEvent(submit); }
+                }
+                Assert.That(calls, Is.EqualTo(2));
+            } finally { Object.Destroy(owner); Object.Destroy(panel); }
+        }
+        [UnityTest] public IEnumerator CaptureDismissesSeverityAndTypedChoicesBeforeReadyAtZeroTimeScale() {
+            if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
+            yield return OpenConsole();
+            var root = DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement;
+            var input = DebugWidgets.Input<int>("Capture choices", "popup-capture-test", () => new[] { new DebugChoice<int>("First", 0), new DebugChoice<int>("Second", 1) }, false);
+            root.Q("debug-menu").Add(input.Element);
+            Time.timeScale = 0;
+            try {
+                foreach (var field in new[] { root.Q<PopupField<string>>(), input.Element.Q<PopupField<string>>() }) {
+                    Submit(field); yield return null; yield return null;
+                    var popup = root.panel.visualTree.Q(className: GenericDropdownMenu.ussClassName);
+                    Assert.That(popup, Is.Not.Null, field.label);
+                    Assert.That(root.Contains(popup), Is.False, "Exercise a popup outside the document.");
+                    DebugToolsSdk.SetCaptureMode(true);
+                    Assert.That(popup.panel, Is.Null, "Dismiss before CaptureReady can become true.");
+                    Assert.That(DebugToolsSdk.CaptureReady, Is.False);
+                    yield return new WaitForSecondsRealtime(.25f);
+                    Assert.That(DebugToolsSdk.CaptureReady, Is.True);
+                    Assert.That(root.panel.visualTree.Q(className: GenericDropdownMenu.ussClassName), Is.Null);
+                    Assert.That(input.Value, Is.EqualTo(0), "Cancel must not choose an item.");
+                    DebugToolsSdk.SetCaptureMode(false); yield return new WaitForSecondsRealtime(.25f);
+                }
+            } finally { Time.timeScale = 1; if (DebugToolsSdk.IsCapturing) DebugToolsSdk.SetCaptureMode(false); input.Element.RemoveFromHierarchy(); DebugToolsSdk.Close(); }
+        }
+        [UnityTest] public IEnumerator ClosingMenuDismissesSeverityAndTypedChoices() {
+            if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
+            yield return OpenConsole();
+            var root = DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement;
+            var input = DebugWidgets.Input<int>("Close choices", "popup-close-test", () => new[] { new DebugChoice<int>("First", 0), new DebugChoice<int>("Second", 1) }, false);
+            root.Q("debug-menu").Add(input.Element);
+            try {
+                foreach (var field in new[] { root.Q<PopupField<string>>(), input.Element.Q<PopupField<string>>() }) {
+                    DebugToolsSdk.Open(); yield return new WaitForSecondsRealtime(.2f);
+                    Submit(field); yield return null; yield return null;
+                    var popup = root.panel.visualTree.Q(className: GenericDropdownMenu.ussClassName);
+                    Assert.That(popup, Is.Not.Null);
+                    DebugToolsSdk.Close();
+                    Assert.That(popup.panel, Is.Null);
+                    yield return new WaitForSecondsRealtime(.2f);
+                    DebugToolsSdk.Open(); yield return new WaitForSecondsRealtime(.2f);
+                    Assert.That(root.panel.visualTree.Q(className: GenericDropdownMenu.ussClassName), Is.Null, "Reopening must not resurrect a popup.");
+                }
+            } finally { input.Element.RemoveFromHierarchy(); DebugToolsSdk.Close(); }
+        }
+        [UnityTest] public IEnumerator OpenSeverityAndTypedChoicesFollowThemeIncludingHoverAndReopen() {
+            if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
+            yield return OpenConsole();
+            var host = DebugToolsSdk.host;
+            var root = host.GetComponent<UIDocument>().rootVisualElement;
+            var input = DebugWidgets.Input<int>("Theme choices", "popup-theme-test", () => new[] { new DebugChoice<int>("First", 0), new DebugChoice<int>("Second", 1) }, false);
+            root.Q("debug-menu").Add(input.Element);
+            var otherOwner = new GameObject("Other UI panel");
+            var otherPanel = Object.Instantiate(host.config.panel);
+            var otherDocument = otherOwner.AddComponent<UIDocument>(); otherDocument.panelSettings = otherPanel;
+            host.enabled = false;
+            try {
+                yield return null;
+                var otherRoot = otherDocument.rootVisualElement.panel.visualTree;
+                var otherSheets = otherRoot.styleSheets.count;
+                foreach (var field in new[] { root.Q<PopupField<string>>(), input.Element.Q<PopupField<string>>() }) {
+                    foreach (var width in new[] { 300, 360 }) {
+                        root.style.width = width;
+                        Submit(field); yield return null; yield return null;
+                        var popup = root.panel.visualTree.Q(className: GenericDropdownMenu.ussClassName);
+                        Assert.That(popup, Is.Not.Null);
+                        var container = popup.Q(className: GenericDropdownMenu.containerOuterUssClassName);
+                        var content = popup.Q<ScrollView>().contentContainer;
+                        var label = popup.Q<Label>();
+                        var selected = field.value;
+                        foreach (var dark in new[] { false, true, false }) {
+                            DebugTheme.Apply(root, dark); DebugTheme.Apply(root.panel.visualTree, dark);
+                            yield return null; yield return null;
+                            Assert.That(label.resolvedStyle.color.r, dark ? Is.GreaterThan(.9f) : Is.LessThan(.2f), field.label + " text");
+                            for (var ancestor = label.parent; ancestor != popup; ancestor = ancestor.parent) {
+                                var background = ancestor.resolvedStyle.backgroundColor;
+                                if (background.a > .9f) Assert.That(background.r, Is.EqualTo((dark ? 58f : 224f) / 255).Within(.01f).Or.EqualTo((dark ? 74f : 208f) / 255).Within(.01f), field.label + " painted background");
+                            }
+                            var surface = container.resolvedStyle.backgroundColor;
+                            Assert.That(surface.r, Is.EqualTo((dark ? 58f : 224f) / 255).Within(.01f), field.label + " surface");
+                            using (var move = NavigationMoveEvent.GetPooled(Vector2.down)) { move.target = content; content.SendEvent(move); }
+                            yield return null;
+                            var hover = popup.Query<VisualElement>(className: GenericDropdownMenu.itemUssClassName).ToList().Select(item => item.resolvedStyle.backgroundColor).ToArray();
+                            Assert.That(hover.Any(color => Mathf.Abs(color.r - (dark ? 74f : 208f) / 255) < .01f && color.a > .9f), Is.True, field.label + " hover");
+                            foreach (var item in popup.Query<VisualElement>(className: GenericDropdownMenu.itemUssClassName).ToList()) {
+                                Assert.That(item.Q<Label>().resolvedStyle.color.r, dark ? Is.GreaterThan(.9f) : Is.LessThan(.2f), field.label + " item text including hover");
+                                Assert.That(item.Q(className: GenericDropdownMenu.checkmarkUssClassName).resolvedStyle.unityBackgroundImageTintColor.r, dark ? Is.GreaterThan(.9f) : Is.LessThan(.2f), field.label + " checkmark including hover");
+                            }
+                            Assert.That(field.value, Is.EqualTo(selected));
+                        }
+                        using (var cancel = NavigationCancelEvent.GetPooled()) { cancel.target = content; content.SendEvent(cancel); }
+                        Assert.That(popup.panel, Is.Null);
+                        Submit(field); yield return null; yield return null;
+                        popup = root.panel.visualTree.Q(className: GenericDropdownMenu.ussClassName);
+                        Assert.That(popup, Is.Not.Null);
+                        content = popup.Q<ScrollView>().contentContainer;
+                        for (var i = 0; i <= field.choices.Count; ++i)
+                            using (var move = NavigationMoveEvent.GetPooled(Vector2.down)) { move.target = content; content.SendEvent(move); }
+                        Submit(content); yield return null;
+                        Assert.That(field.value, Is.EqualTo(field.choices.Last()), "Reopened choices must still select values.");
+                        if (field.label is "Theme choices") Assert.That(input.Value, Is.EqualTo(1));
+                    }
+                }
+                Assert.That(otherRoot.ClassListContains("debug-theme"), Is.False);
+                Assert.That(otherRoot.styleSheets.count, Is.EqualTo(otherSheets));
+            } finally {
+                root.style.width = StyleKeyword.Null;
+                DebugTheme.Apply(root, DebugTheme.IsDark); DebugTheme.Apply(root.panel.visualTree, DebugTheme.IsDark);
+                host.enabled = true; input.Element.RemoveFromHierarchy(); Object.Destroy(otherOwner); Object.Destroy(otherPanel); DebugToolsSdk.Close();
+            }
+        }
+        private static IEnumerator OpenConsole() {
+            DebugToolsSdk.Open(); yield return new WaitForSecondsRealtime(.2f);
+            var root = DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement;
+            Submit(root.Q<Button>("tab-button:console")); yield return new WaitForSecondsRealtime(.4f);
+        }
+        private static void Submit(VisualElement element) {
+            element.Focus();
+            using (var submit = NavigationSubmitEvent.GetPooled()) { submit.target = element; element.SendEvent(submit); }
+        }
+        [UnityTest] public IEnumerator DestroyingHostDismissesItsOpenSeverityAndTypedChoices() {
+            if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
+            var original = DebugToolsSdk.host;
+            var enabled = original.enabled; original.enabled = false;
+            DebugHost temporary = null;
+            try {
+                foreach (var typed in new[] { false, true }) {
+                    DebugToolsSdk.host = null;
+                    temporary = new GameObject("Debug popup lifetime test").AddComponent<DebugHost>(); temporary.Initialize(original.config);
+                    yield return OpenConsole();
+                    var root = temporary.GetComponent<UIDocument>().rootVisualElement;
+                    var field = root.Q<PopupField<string>>();
+                    if (typed) {
+                        var input = DebugWidgets.Input<int>("Lifetime choices", "popup-lifetime-test", () => new[] { new DebugChoice<int>("First", 0), new DebugChoice<int>("Second", 1) }, false);
+                        root.Q("debug-menu").Add(input.Element); field = input.Element.Q<PopupField<string>>();
+                    }
+                    Submit(field); yield return null; yield return null;
+                    var popup = root.panel.visualTree.Q(className: GenericDropdownMenu.ussClassName);
+                    Assert.That(popup, Is.Not.Null);
+                    // Keep the shared test host and log collector alive during isolated teardown.
+                    DebugToolsSdk.host = original;
+                    Object.Destroy(temporary.gameObject); yield return null; yield return null;
+                    Assert.That(popup.panel, Is.Null);
+                }
+            } finally {
+                DebugToolsSdk.host = original;
+                if (temporary != null) Object.Destroy(temporary.gameObject);
+                original.enabled = enabled;
+            }
+        }
+        [UnityTest] public IEnumerator HostUsesConfiguredOrderWithoutMutatingPanelAsset() {
+            if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
+            yield return null;
+            var host = DebugToolsSdk.host;
+            var document = host.GetComponent<UIDocument>();
+            Assert.That(document.panelSettings, Is.Not.SameAs(host.config.panel));
+            Assert.That(document.panelSettings.sortingOrder, Is.EqualTo(host.config.sortingOrder));
+            Assert.That(document.rootVisualElement.ClassListContains(DebugTheme.IsDark ? "debug-dark" : "debug-light"), Is.True);
+        }
+    }
+}

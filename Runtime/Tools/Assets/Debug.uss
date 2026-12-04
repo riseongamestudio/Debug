@@ -1,11 +1,46 @@
-.debug-menu { position: absolute; left: 8px; right: 8px; top: 72px; bottom: 12px; max-width: 640px; background-color: rgb(38, 40, 46); border-radius: 12px; padding: 12px; color: rgb(240, 240, 244); }
+.debug-theme.debug-dark {
+    --debug-surface: rgb(38, 40, 46);
+    --debug-text: rgb(240, 240, 244);
+    --debug-hud: rgba(20, 22, 28, 0.9);
+    --debug-control: rgb(58, 60, 66);
+    --debug-hover: rgb(74, 77, 84);
+    --debug-border: rgb(100, 103, 110);
+    --debug-accent: rgb(49, 110, 180);
+    --debug-on-accent: white;
+}
+.debug-theme.debug-light {
+    --debug-surface: rgb(242, 243, 246);
+    --debug-text: rgb(28, 30, 36);
+    --debug-hud: rgba(242, 243, 246, 0.95);
+    --debug-control: rgb(224, 226, 232);
+    --debug-hover: rgb(208, 212, 222);
+    --debug-border: rgb(130, 134, 144);
+    --debug-accent: rgb(35, 92, 160);
+    --debug-on-accent: white;
+}
+.debug-preview { background-color: var(--debug-surface); }
+.debug-menu { position: absolute; left: 8px; right: 8px; top: 72px; bottom: 12px; max-width: 640px; background-color: var(--debug-surface); border-radius: 12px; padding: 12px; color: var(--debug-text); }
 .debug-row { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; margin-top: 4px; margin-bottom: 4px; }
 .debug-cell { min-width: 140px; flex-grow: 1; flex-basis: 140px; margin: 4px; padding: 4px; }
 .debug-cell-wide { min-width: 0; flex-basis: 100%; }
-.debug-bubble { position: absolute; width: 48px; height: 48px; min-width: 48px; margin: 0; padding: 0; border-radius: 24px; background-color: rgb(49, 110, 180); color: white; font-size: 22px; -unity-font-style: bold; }
-.debug-stats { position: absolute; background-color: rgba(20, 22, 28, 0.8); color: white; padding: 5px; border-radius: 5px; font-size: 13px; }
+.debug-bubble { position: absolute; width: 48px; height: 48px; min-width: 48px; margin: 0; padding: 0; border-radius: 24px; background-color: var(--debug-accent); color: var(--debug-on-accent); font-size: 22px; -unity-font-style: bold; }
+.debug-stats { position: absolute; background-color: var(--debug-hud); color: var(--debug-text); padding: 5px; border-radius: 5px; font-size: 13px; }
 .debug-tabs { flex-shrink: 0; max-height: 36px; margin-bottom: 8px; }
-.selected { background-color: rgb(49, 110, 180); }
+.debug-theme .selected { background-color: var(--debug-accent); }
 .debug-menu Label { white-space: normal; }
 .debug-menu Button { min-height: 32px; }
 .debug-menu TextField { min-height: 30px; }
+
+.debug-theme { color: var(--debug-text); }
+.debug-theme Button, .debug-theme .unity-base-text-field__input, .debug-theme .unity-base-popup-field__input, .debug-theme .unity-toggle__input, .debug-theme .unity-base-dropdown__container-outer, .debug-theme .unity-base-dropdown__container-inner, .debug-theme .unity-scroller__low-button, .debug-theme .unity-scroller__high-button, .debug-theme .unity-base-slider__tracker, .debug-theme .unity-scroller__slider .unity-base-slider__dragger {
+    background-color: var(--debug-control); color: var(--debug-text);
+    border-color: var(--debug-border);
+}
+.debug-theme Button:hover, .debug-theme .unity-base-dropdown__item:hover { background-color: var(--debug-hover); }
+.debug-theme Label, .debug-theme TextElement, .debug-theme .unity-base-dropdown__label { color: var(--debug-text); }
+.debug-theme .unity-base-dropdown__checkmark, .debug-theme .unity-toggle__checkmark, .debug-theme .unity-foldout__toggle > .unity-toggle__input > .unity-toggle__checkmark, .debug-theme .unity-base-popup-field__arrow { -unity-background-image-tint-color: var(--debug-text); }
+.debug-theme .unity-base-text-field__input { --unity-cursor-color: var(--debug-text); --unity-selection-color: var(--debug-accent); }
+.debug-theme .debug-bubble { background-color: var(--debug-accent); color: var(--debug-on-accent); }
+.debug-theme .selected { color: var(--debug-on-accent); }
+.debug-theme .unity-base-dropdown__item:hover:enabled > .unity-base-dropdown__label { color: var(--debug-text); }
+.debug-theme .unity-base-dropdown__item:hover:enabled > .unity-base-dropdown__checkmark, .debug-theme .unity-scroller__low-button, .debug-theme .unity-scroller__high-button { -unity-background-image-tint-color: var(--debug-text); }

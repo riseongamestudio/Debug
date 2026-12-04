@@ -149,7 +149,7 @@ namespace RiseOn.Debug.Editor {
             using (var section = Section.Foldout("RiseOn.Debug.Overlay", "Overlay", "Debug uses one UI Toolkit panel. Bubble/HUD offsets use UI units and all four safe-area edges.", onFold: (open, alt) => { if (alt) Section.SetExpandedRecursively(root.Children["tools"], open); })) {
                 if (section.Open) {
                     var tools = root.Children["tools"];
-                    foreach (var name in new[] { "sortingOrder", "bubbleAnchor", "bubbleOffset", "statsAnchor", "statsOffset", "gestureTaps", "gestureInterval", "gestureSize", "panel", "style" }) tools.Children[name].Draw();
+                    foreach (var name in new[] { "sortingOrder", "bubbleAnchor", "bubbleOffset", "statsAnchor", "statsOffset", "gestureTaps", "gestureInterval", "gestureSize" }) tools.Children[name].Draw();
                     EditorGUILayout.HelpBox("Order 25000 is RiseOn's midpoint of 20000–29999. Anchor offsets 16, gesture 3 taps / 0.75 s / 80 units and 150 ms fades are trial defaults. Dragged position stays until Reset.", MessageType.Info);
                 }
             }
@@ -168,8 +168,10 @@ namespace RiseOn.Debug.Editor {
             var toolbar = new VisualElement(); toolbar.style.flexDirection = FlexDirection.Row; toolbar.style.flexWrap = Wrap.Wrap; builder.Add(toolbar);
             toolbar.Add(new Button(() => Edit("Add Debug tab", () => layout.tabs.Add(new DebugTab()))) { text = "Add tab" });
             var width = new SliderInt("Viewport", 280, 800) { value = 360 }; toolbar.Add(width);
-            var preview = new VisualElement(); preview.style.minHeight = 420; preview.style.height = 600; preview.style.width = 360; preview.style.maxWidth = Length.Percent(100); preview.style.backgroundColor = new Color(.12f,.13f,.16f); preview.style.position = Position.Relative;
+            var preview = new VisualElement(); preview.style.minHeight = 420; preview.style.height = 600; preview.style.width = 360; preview.style.maxWidth = Length.Percent(100); preview.AddToClassList("debug-preview"); preview.style.position = Position.Relative;
             if (settings.tools.style != null) preview.styleSheets.Add(settings.tools.style);
+            DebugTheme.Apply(preview, EditorGUIUtility.isProSkin);
+            preview.schedule.Execute(() => DebugTheme.Apply(preview, EditorGUIUtility.isProSkin)).Every(250);
             width.RegisterValueChangedCallback(e => preview.style.width = e.newValue);
             var safePreview = new VisualElement { pickingMode = PickingMode.Ignore }; safePreview.style.position = Position.Absolute; preview.Add(safePreview);
             var insets = new Vector4Field("Safe insets") { value = new Vector4(0, 24, 0, 16), tooltip = "Preview UI units: left, top, right, bottom. Runtime uses Screen.safeArea." };
