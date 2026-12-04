@@ -4,6 +4,12 @@ Thay đổi của `com.riseon.debug` theo [Keep a Changelog](https://keepachange
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-05
+
+### Phát hành
+
+- Dev cài Utils 5.0.0, Serializables 2.3.0 và Propositions 2.1.0 từ registry RiseOn.
+
 ### Thay đổi
 
 - Dev/tester thấy menu, console, controls, bubble và HUD theo light/dark của Editor, Android/iOS và Windows Player; theme đổi ngay trong overlay đang mở mà giữ state. Player khác giữ giao diện tối.
@@ -18,7 +24,7 @@ Thay đổi của `com.riseon.debug` theo [Keep a Changelog](https://keepachange
 
 ### Nâng cấp
 
-- Dev nâng cấp giữ nguyên settings rồi bấm Apply: các tham chiếu Panel/USS đã lưu vẫn được giữ. Trang Debug không còn picker để gán Panel/USS mới; dự án mới dùng giao diện mặc định. Menu builder, anchors, offsets, ngân sách logs, gestures và sorting order vẫn chỉnh được. Không cần đổi code SDK/declarations hay tạo EventSystem. Việc bỏ picker đề nghị major ở bước phát hành; version package hiện giữ nguyên.
+- Dev nâng cấp giữ nguyên settings rồi bấm Apply: các tham chiếu Panel/USS đã lưu vẫn được giữ. Trang Debug không còn picker để gán Panel/USS mới; dự án mới dùng giao diện mặc định. Menu builder, anchors, offsets, ngân sách logs, gestures và sorting order vẫn chỉnh được. Không cần đổi code SDK/declarations hay tạo EventSystem. Bản 2.0.0 dùng major cho việc bỏ picker Panel/USS.
 
 ## [1.0.0] - 2026-12-04
 

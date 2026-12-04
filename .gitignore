@@ -5,3 +5,10 @@ Generator~/bin/
 Generator~/obj/
 Generator~/Tests/bin/
 Generator~/Tests/obj/
+.DS_Store
+__pycache__/
+/tools.meta
+/tools/**/*.meta
+/riseon-pack.json.meta
+/riseon-tooling.json.meta
+/CONTRIBUTING.md.meta

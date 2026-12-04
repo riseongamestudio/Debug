@@ -2,7 +2,7 @@
 
 Dev dùng `com.riseon.debug` để chọn loại Player, khai cờ compile-time và dựng menu công cụ bằng attribute. Final giữ API loại build/cờ/component; Tester và Marketing có menu UI Toolkit, console trong menu và stats HUD riêng.
 
-Package đang phát triển tại repo local; chưa phát hành registry.
+Dev cài package từ registry RiseOn theo cấu hình bên dưới.
 
 ## Mục lục
 
@@ -20,9 +20,9 @@ Package đang phát triển tại repo local; chưa phát hành registry.
 |---|---|---|
 | Unity 6000.3 | Unity Hub | Editor/Player và UI Toolkit |
 | Odin Inspector | Cài tay từ Asset Store | Settings, cây Propositions và numeric range; mọi assembly RiseOn cần Odin |
-| com.riseon.utils 4.0.2 | Tự cài theo package.json, registry RiseOn | SettingsSection, lựa chọn, Undo/save và CodeRename |
+| com.riseon.utils 5.0.0 | Tự cài theo package.json, registry RiseOn | SettingsSection, lựa chọn, Undo/save và CodeRename |
 | com.riseon.propositions 2.1.0 | Tự cài theo package.json, registry RiseOn | Cây cờ khi authoring và read-only accessors |
-| com.riseon.serializables 2.1.0 | Tự cài theo package.json, registry RiseOn | Bộ chọn kiểu có policy |
+| com.riseon.serializables 2.3.0 | Tự cài theo package.json, registry RiseOn | Bộ chọn kiểu có policy |
 | com.unity.inputsystem 1.19.0 | Tự cài theo package.json, Unity Registry | Gesture khôi phục |
 | com.unity.modules.uielements 1.0.0 | Module có sẵn của Unity | Shell menu |
 | com.unity.modules.androidjni 1.0.0 | Module có sẵn của Unity | Đọc light/dark Android |
@@ -35,7 +35,7 @@ Package đang phát triển tại repo local; chưa phát hành registry.
 
 Dev dùng clone local bằng `"com.riseon.debug": "file:D:/Unity/Projects/Debug"`, đổi đường dẫn tới clone của mình. Các dependency RiseOn trong package.json lấy theo version từ registry, gồm Propositions 2.1.0; dev thêm các scoped registry bên dưới cho cả cách cài local/Git. Khi phát triển đồng thời một dependency, dev có thể chủ động override riêng dependency đó bằng `file:` trong manifest của project thử.
 
-Sau khi có bản phát hành, dev dùng cấu hình registry sau:
+Dev dùng cấu hình registry sau:
 
 <!-- riseon:self-install -->
 ```json
@@ -44,12 +44,12 @@ Sau khi có bản phát hành, dev dùng cấu hình registry sau:
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames"] }
   ],
-  "dependencies": { "com.riseon.debug": "1.0.0" }
+  "dependencies": { "com.riseon.debug": "2.0.0" }
 }
 ```
 <!-- /riseon:self-install -->
 
-Git URL khi repo được phát hành: `https://github.com/riseongamestudio/Debug.git`. Package Manager lấy các dependency theo version trong package.json từ registry như trên, gồm Utils 4.0.2, Serializables 2.1.0 và Propositions 2.1.0; dev cài Odin riêng.
+Git URL: `https://github.com/riseongamestudio/Debug.git`. Package Manager lấy các dependency theo version trong package.json từ registry như trên, gồm Utils 5.0.0, Serializables 2.3.0 và Propositions 2.1.0; dev cài Odin riêng.
 
 ## Tổng quan
 
@@ -85,7 +85,7 @@ CLI của entry point game nhận `-riseonBuildType Final|Tester|Marketing`; thi
 | Contract/flags | Đọc loại build, const flags, bật/tắt object trong Awake; giữ ở Final | [Runtime](Runtime/README.md) |
 | Tools | Widgets, menu/layout, console, stats, Capture/prefs; non-Final | [Tools](Runtime/Tools/README.md) |
 | Editor | Apply/rename, request adapter và settings/menu builder | [Editor](Editor/README.md) |
-| Generator | DLL Roslyn đi kèm; người dùng không cần .NET SDK | [Đóng góp](https://github.com/riseongamestudio/Debug/blob/v1.0.0/CONTRIBUTING.md) |
+| Generator | DLL Roslyn đi kèm; người dùng không cần .NET SDK | [Đóng góp](https://github.com/riseongamestudio/Debug/blob/v2.0.0/CONTRIBUTING.md) |
 
 Overlay mặc định **25000**, chỉ nhận **20000–29999**; dev chỉnh trên trang Debug. Bubble mặc định Top Right, HUD Top Left, offset 16 UI units. Đây là lựa chọn RiseOn. Ngân sách thử: 500 logs, tổng 1 MiB text kể cả pending, 8 KiB/entry, stats 4 Hz; object overhead nằm ngoài text budget. Gesture 3 tap/0.75 s/80 UI units và fade 150 ms là mốc thử, cần nghiệm thu trên thiết bị của game.
 

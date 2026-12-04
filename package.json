@@ -1,17 +1,17 @@
 {
   "name": "com.riseon.debug",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "displayName": "RiseOn Debug",
   "description": "Build types, compile-time flags, and typed developer tools for Unity",
   "unity": "6000.3",
-  "documentationUrl": "https://github.com/riseongamestudio/Debug/blob/v1.0.0/README.md",
+  "documentationUrl": "https://github.com/riseongamestudio/Debug/blob/v2.0.0/README.md",
   "author": {
     "name": "RiseOn"
   },
   "dependencies": {
-    "com.riseon.utils": "4.0.2",
+    "com.riseon.utils": "5.0.0",
     "com.riseon.propositions": "2.1.0",
-    "com.riseon.serializables": "2.1.0",
+    "com.riseon.serializables": "2.3.0",
     "com.unity.inputsystem": "1.19.0",
     "com.unity.modules.uielements": "1.0.0",
     "com.unity.modules.jsonserialize": "1.0.0",

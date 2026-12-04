@@ -1,6 +1,6 @@
 # Đóng góp Debug
 
-Tác giả/reviewer đọc [luật RiseOn](https://github.com/riseongamestudio/upm/blob/9c0b5e62cb4327e96d84d67125078c153baf3dba/CONTRIBUTING.md). C# dùng BOM/CRLF, không newline cuối; comments American English, const PascalCase, fields lowerCamelCase, public tối thiểu. Mọi asmdef gate Odin trừ Requirements. Không shim/fallback-success, không sửa SDK/game ngoài thao tác explicit.
+Tác giả/reviewer đọc [luật RiseOn](https://github.com/riseongamestudio/upm/blob/ff69c5357f5e028e0d39af6b556d6f68cce08109/CONTRIBUTING.md). C# dùng BOM/CRLF, không newline cuối; comments American English, const PascalCase, fields lowerCamelCase, public tối thiểu. Mọi asmdef gate Odin trừ Requirements. Không shim/fallback-success, không sửa SDK/game ngoài thao tác explicit.
 
 ## Generator
 
