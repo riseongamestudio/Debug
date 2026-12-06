@@ -10,6 +10,33 @@ using UnityEngine.UIElements;
 
 namespace RiseOn.Debug.Tests {
     public class DebugReviewTests {
+        [UnityTest] public IEnumerator BubbleVectorIsCenteredInsideTheButton() {
+            if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
+            for (var frame = 0; frame < 10; frame++) yield return null;
+            var root = DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement;
+            var bubble = root.Q<Button>("debug-bubble");
+            var icon = bubble.Q("debug-bubble-icon");
+            Assert.That(icon.worldBound.width, Is.GreaterThan(0));
+            Assert.That(Vector2.Distance(icon.worldBound.center, bubble.worldBound.center), Is.LessThan(1), "The vector box must be centered on both axes, independent of the button's text alignment.");
+        }
+        [UnityTest] public IEnumerator OthersKeepsActionCaptionVisibleBesidePin() {
+            if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
+            var key = DebugCatalog.Elements.Single(element => element.Key.EndsWith(":RiseOn.Debug.Tests.Fixture.Async", StringComparison.Ordinal)).Key;
+            var menu = DebugMenu.Render(new DebugLayout(), false, initialSelection: "others");
+            menu.style.height = 360; menu.style.bottom = StyleKeyword.Auto;
+            DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(menu);
+            try {
+                for (var frame = 0; frame < 10; frame++) yield return null;
+                var cell = menu.Q(key);
+                cell.GetFirstAncestorOfType<Foldout>().SetValueWithoutNotify(true);
+                yield return null;
+                var action = cell.Query<Button>().ToList().Single(button => button.text is "Async");
+                var pin = cell.Query<Button>().ToList().Single(button => button.text is "Pin");
+                for (var wrapper = action.parent; wrapper != cell; wrapper = wrapper.parent) Assert.That(wrapper.worldBound.height, Is.GreaterThanOrEqualTo(action.worldBound.height), "Generated widget wrappers must not collapse and clip the action caption.");
+                Assert.That(action.worldBound.height, Is.GreaterThanOrEqualTo(31), "A scroll entry must retain its action caption when more entries exceed the viewport.");
+                Assert.That(cell.worldBound.height, Is.GreaterThanOrEqualTo(action.worldBound.height + pin.worldBound.height), "Pin must not displace or overlap the action.");
+            } finally { menu.RemoveFromHierarchy(); }
+        }
         [UnityTest] public IEnumerator ReadinessChangesKeepPendingSubmissionLockedUntilSuccessFailureOrCancellation() {
             if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
             foreach (var ending in new[] { "success", "failure", "cancellation" }) {
@@ -20,7 +47,7 @@ namespace RiseOn.Debug.Tests {
                 DebugCatalog.RegisterGenerated(key, "Pending", "Review", "Action", preview => {
                     ++factories;
                     return DebugWidgets.Action("Execute", key, () => { ++calls; return done.Task; }, availability, null, preview);
-                }, availability, "Ready");
+                }, availability, "Ready", "Review");
                 var menu = DebugMenu.Render(new DebugLayout(), false, initialSelection: "others");
                 DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(menu);
                 try {
@@ -59,7 +86,7 @@ namespace RiseOn.Debug.Tests {
                 content.Add(new Button(() => { Assert.That(alive, Is.True); ++calls; }) { text = "Custom execute" });
                 content.RegisterCallback<DetachFromPanelEvent>(_ => { Assert.That(alive, Is.True); alive = false; --live; ++disposed; });
                 return content;
-            }, null, null);
+            }, null, null, "Review");
             var menu = DebugMenu.Render(new DebugLayout(), false, initialSelection: "others");
             DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(menu);
             try {
@@ -109,7 +136,7 @@ namespace RiseOn.Debug.Tests {
         [UnityTest] public IEnumerator PreviewTabFadeRequestsRepaintWithoutInvokingOwners() {
             if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
             var repaints = 0; var calls = 0;
-            DebugCatalog.RegisterGenerated("Review.Preview", "Preview", "Review", "Element", preview => { if (!preview) ++calls; return new Label("Preview"); }, () => { ++calls; return DebugResult.Success(); }, null);
+            DebugCatalog.RegisterGenerated("Review.Preview", "Preview", "Review", "Element", preview => { if (!preview) ++calls; return new Label("Preview"); }, () => { ++calls; return DebugResult.Success(); }, null, "Review");
             var layout = new DebugLayout { tabs = new() { new DebugTab { id = "preview-a" }, new DebugTab { id = "preview-b" } } };
             var menu = DebugMenu.Render(layout, true, initialSelection: "preview-a", repaint: () => ++repaints);
             DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(menu);

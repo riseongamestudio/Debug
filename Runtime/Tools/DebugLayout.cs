@@ -10,14 +10,21 @@ namespace RiseOn.Debug {
     [Serializable] internal sealed class DebugRow { public string id = Guid.NewGuid().ToString("N"); public List<string> elements = new(); }
     [Serializable] internal sealed class DebugGroup { public string id = Guid.NewGuid().ToString("N"); public string label = "Group"; public List<DebugRow> rows = new(); }
     [Serializable] internal sealed class DebugTab { public string id = Guid.NewGuid().ToString("N"); public string label = "Tab"; public List<DebugGroup> groups = new(); }
-    [Serializable] internal sealed class DebugBinding { public string key, label, source; }
+    [Serializable] internal sealed class DebugBinding { public string key, label, source, category; }
     [Serializable] internal sealed class DebugLayout {
+        public int appliedVersion;
         public List<DebugTab> tabs = new();
         public List<DebugBinding> bindings = new();
-        internal void Remember(string key, string label, string source) {
+        internal void Remember(string key, string label, string source, string category) {
             var binding = bindings.FirstOrDefault(b => b.key == key);
             if (binding == null) { binding = new DebugBinding { key = key }; bindings.Add(binding); }
-            binding.label = label; binding.source = source;
+            binding.label = label; binding.source = source; binding.category = category;
+        }
+        internal string Category(DebugElementInfo element) {
+            if (element.Category != null) return element.Category;
+            var category = bindings.FirstOrDefault(b => b.key == element.Key)?.category;
+            if (string.IsNullOrWhiteSpace(category)) throw new InvalidOperationException("Debug category is missing for " + element.Key + ". " + (appliedVersion is 0 ? DebugApply.OlderSettings : DebugApply.Required));
+            return category;
         }
         internal IEnumerable<string> Placed => tabs.SelectMany(t => t.groups).SelectMany(g => g.rows).SelectMany(r => r.elements);
         internal void Move(string key, DebugRow row, int index = -1) {

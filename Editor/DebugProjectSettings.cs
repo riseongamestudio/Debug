@@ -16,7 +16,7 @@ namespace RiseOn.Debug.Editor {
         [SerializeField] internal DebugFeatures tester = new();
         [SerializeField] internal DebugFeatures marketing = new();
         [SerializeField] internal DebugToolsConfig tools = new();
-        internal const string Path = "Assets/RiseOn/Debug/Editor/DebugSettings.asset";
+        internal const string Path = "Assets/RiseOn/Debug/Editor/Resources/DebugSettings.asset";
         internal static DebugProjectSettings Find() {
             var paths = AssetFindUtils.Paths("t:DebugProjectSettings").ToArray();
             if (paths.Length > 1) throw new InvalidOperationException("Multiple Debug settings assets: " + string.Join(", ", paths));

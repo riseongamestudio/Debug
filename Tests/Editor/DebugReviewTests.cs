@@ -35,7 +35,7 @@ namespace RiseOn.Debug.Tests {
             var group = new DebugGroup { label = "Review group", rows = new() { row } };
             var tab = new DebugTab { label = "Review tab", groups = new() { group } };
             settings.tools.layout.tabs.Add(tab);
-            settings.tools.layout.Remember("Review.Orphan", "Remembered label", "Review source");
+            settings.tools.layout.Remember("Review.Orphan", "Remembered label", "Review source", "Review");
             object container = kind is "tab" ? tab : kind is "group" ? group : row;
             var original = EditorJsonUtility.ToJson(settings); var confirmations = 0;
             try {

@@ -9,9 +9,9 @@
     "name": "RiseOn"
   },
   "dependencies": {
-    "com.riseon.utils": "5.0.0",
+    "com.riseon.utils": "5.1.1",
     "com.riseon.propositions": "2.1.0",
-    "com.riseon.serializables": "2.3.0",
+    "com.riseon.serializables": "2.3.1",
     "com.unity.inputsystem": "1.19.0",
     "com.unity.modules.uielements": "1.0.0",
     "com.unity.modules.jsonserialize": "1.0.0",

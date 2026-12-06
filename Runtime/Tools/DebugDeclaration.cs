@@ -9,6 +9,7 @@ namespace RiseOn.Debug {
     public sealed class DebugActionAttribute : Attribute {
         public DebugActionAttribute(string label) { Label = label; }
         public string Label { get; }
+        public string Category { get; set; }
         public string Availability { get; set; }
         public string Confirmation { get; set; }
     }
@@ -16,6 +17,7 @@ namespace RiseOn.Debug {
     public sealed class DebugOptionAttribute : Attribute {
         public DebugOptionAttribute(string label) { Label = label; }
         public string Label { get; }
+        public string Category { get; set; }
         public string Choices { get; set; }
         public string Availability { get; set; }
     }
@@ -23,6 +25,7 @@ namespace RiseOn.Debug {
     public sealed class DebugElementAttribute : Attribute {
         public DebugElementAttribute(string label) { Label = label; }
         public string Label { get; }
+        public string Category { get; set; }
         public string Availability { get; set; }
     }
     [AttributeUsage(AttributeTargets.Parameter)]
@@ -44,12 +47,13 @@ namespace RiseOn.Debug {
     }
 
     internal sealed class DebugElementInfo {
-        internal DebugElementInfo(string key, string label, string source, string kind, Func<bool, VisualElement> create, Func<DebugResult> availability, string availabilitySource) {
-            Key = key; Label = label; Source = source; Kind = kind; Create = create; Availability = availability; AvailabilitySource = availabilitySource;
+        internal DebugElementInfo(string key, string label, string source, string kind, Func<bool, VisualElement> create, Func<DebugResult> availability, string availabilitySource, string category) {
+            Key = key; Label = label; Source = source; Kind = kind; Create = create; Availability = availability; AvailabilitySource = availabilitySource; Category = category;
         }
         internal string Key { get; }
         internal string Label { get; }
         internal string Source { get; }
+        internal string Category { get; }
         internal string Kind { get; }
         internal string AvailabilitySource { get; }
         internal Func<bool, VisualElement> Create { get; }
@@ -60,8 +64,17 @@ namespace RiseOn.Debug {
         private static readonly Dictionary<string, DebugElementInfo> entries = new(StringComparer.Ordinal);
         internal static IReadOnlyCollection<DebugElementInfo> Elements => entries.Values;
         // Called by generated hooks in owner assemblies, before the host's BeforeSceneLoad hook.
-        public static void RegisterGenerated(string key, string label, string source, string kind, Func<bool, VisualElement> create, Func<DebugResult> availability, string availabilitySource) {
-            entries[key] = new(key, label, source, kind, create, availability, availabilitySource);
+        public static void RegisterGenerated(string key, string label, string source, string kind, Func<bool, VisualElement> create, Func<DebugResult> availability, string availabilitySource, string category) {
+#if UNITY_EDITOR
+            if (category == null) {
+                var assembly = System.Reflection.Assembly.Load(source);
+                var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(assembly);
+                category = package == null ? "Game" : package.displayName;
+                if (category != null && category.StartsWith("RiseOn ", StringComparison.Ordinal)) category = category.Substring(7);
+                if (string.IsNullOrWhiteSpace(category)) throw new InvalidOperationException(package.assetPath + "/package.json: Add a nonempty displayName for Debug declarations in " + source + ".");
+            }
+#endif
+            entries[key] = new(key, label, source, kind, create, availability, availabilitySource, category);
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset() { entries.Clear(); DebugExecution.Reset(); DebugLogs.Reset(); DebugToolsSdk.Reset(); }

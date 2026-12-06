@@ -126,11 +126,11 @@ namespace RiseOn.Debug {
                 });
                 var placed = new HashSet<string>(layout.Placed);
                 addOthers = () => Tab("Others", "others", view => {
-                    foreach (var group in elements.Values.Where(e => !placed.Contains(e.Key)).OrderBy(e => e.Source, StringComparer.Ordinal).ThenBy(e => e.Label, StringComparer.Ordinal).ThenBy(e => e.Key, StringComparer.Ordinal).GroupBy(e => e.Source)) {
-                        var foldout = new Foldout { text = group.Key, value = preview || DebugPrefs.Read(DebugPrefs.Key("source:" + group.Key), true) };
-                        if (!preview) foldout.RegisterValueChangedCallback(e => DebugPrefs.Write(DebugPrefs.Key("source:" + group.Key), e.newValue));
+                    foreach (var group in elements.Values.Where(e => !placed.Contains(e.Key)).OrderBy(e => layout.Category(e), StringComparer.Ordinal).ThenBy(e => e.Label, StringComparer.Ordinal).ThenBy(e => e.Key, StringComparer.Ordinal).GroupBy(e => layout.Category(e))) {
+                        var foldout = new Foldout { text = group.Key, value = preview || DebugPrefs.Read(DebugPrefs.Key("category:" + group.Key), true) };
+                        if (!preview) foldout.RegisterValueChangedCallback(e => DebugPrefs.Write(DebugPrefs.Key("category:" + group.Key), e.newValue));
                         view.Add(foldout);
-                        foreach (var item in group) { var cell = Element(item.Key); if (preview) cell.Insert(0, new Label("new · " + item.Kind)); foldout.Add(cell); }
+                        foreach (var item in group) { var cell = Element(item.Key); if (preview) cell.Insert(0, new Label("New " + item.Kind)); foldout.Add(cell); }
                     }
                     if (view.childCount is 0) view.Add(new Label("Every element has a curated placement."));
                 });
@@ -148,7 +148,7 @@ namespace RiseOn.Debug {
             addOthers?.Invoke();
             if (!preview) RenderPinned();
             search.RegisterValueChangedCallback(e => {
-                foreach (var cell in mounted) cell.Value.style.display = elements[cell.Key].Label.IndexOf(e.newValue, StringComparison.OrdinalIgnoreCase) >= 0 || elements[cell.Key].Source.IndexOf(e.newValue, StringComparison.OrdinalIgnoreCase) >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                foreach (var cell in mounted) cell.Value.style.display = elements[cell.Key].Label.IndexOf(e.newValue, StringComparison.OrdinalIgnoreCase) >= 0 || layout.Category(elements[cell.Key]).IndexOf(e.newValue, StringComparison.OrdinalIgnoreCase) >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
             });
             var selected = initialSelection ?? (preview ? layout.tabs.FirstOrDefault()?.id ?? "others" : DebugPrefs.Read(DebugPrefs.Key("tab"), layout.tabs.FirstOrDefault()?.id ?? "others"));
             Select(views.Any(v => v.view.name == selected) ? selected : views.FirstOrDefault().view?.name);

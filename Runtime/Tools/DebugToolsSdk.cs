@@ -15,7 +15,7 @@ namespace RiseOn.Debug {
         public static void Close() { Require().ShowMenu(false); }
         public static void SetCaptureMode(bool capturing) { Require().Capture(capturing); }
         public static void ResetBubblePosition() { Require().ResetPosition(); }
-        private static DebugHost Require() { return host != null ? host : throw new InvalidOperationException("Debug host is unavailable. Apply Debug settings and use a non-Final request."); }
+        private static DebugHost Require() { return host != null ? host : throw new InvalidOperationException("Debug host is unavailable. " + DebugApply.Label + " and use a non-Final request."); }
         internal static void Changed() { StateChanged?.Invoke(); }
         internal static void Reset() {
             if (host != null) UnityEngine.Object.DestroyImmediate(host.gameObject);

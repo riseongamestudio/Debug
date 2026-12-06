@@ -21,9 +21,12 @@
 .debug-preview { background-color: var(--debug-surface); }
 .debug-menu { position: absolute; left: 8px; right: 8px; top: 72px; bottom: 12px; max-width: 640px; background-color: var(--debug-surface); border-radius: 12px; padding: 12px; color: var(--debug-text); }
 .debug-row { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; margin-top: 4px; margin-bottom: 4px; }
-.debug-cell { min-width: 140px; flex-grow: 1; flex-basis: 140px; margin: 4px; padding: 4px; }
-.debug-cell-wide { min-width: 0; flex-basis: 100%; }
-.debug-bubble { position: absolute; width: 48px; height: 48px; min-width: 48px; margin: 0; padding: 0; border-radius: 24px; background-color: var(--debug-accent); color: var(--debug-on-accent); font-size: 22px; -unity-font-style: bold; }
+.debug-cell { min-width: 140px; flex-grow: 1; flex-shrink: 0; margin: 4px; padding: 4px; }
+.debug-cell > * { flex-shrink: 0; }
+.debug-cell-wide { min-width: 0; }
+.debug-row > .debug-cell { flex-basis: 140px; }
+.debug-row > .debug-cell-wide { flex-basis: 100%; }
+.debug-bubble { position: absolute; justify-content: center; align-items: center; width: 48px; height: 48px; min-width: 48px; margin: 0; padding: 0; border-radius: 24px; background-color: var(--debug-accent); color: var(--debug-on-accent); font-size: 22px; -unity-font-style: bold; }
 .debug-stats { position: absolute; background-color: var(--debug-hud); color: var(--debug-text); padding: 5px; border-radius: 5px; font-size: 13px; }
 .debug-tabs { flex-shrink: 0; max-height: 36px; margin-bottom: 8px; }
 .debug-theme .selected { background-color: var(--debug-accent); }

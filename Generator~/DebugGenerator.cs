@@ -60,6 +60,8 @@ namespace RiseOn.Debug.Generator {
                     var label = attribute.ConstructorArguments.FirstOrDefault().Value as string;
                     var kind = attribute.AttributeClass.Name;
                     if (string.IsNullOrWhiteSpace(label) || !member.IsStatic || type.GetMembers(member.Name).Length is not 1) { Error(member, "Use a nonempty label, static member, and unique member name (no overloads)."); continue; }
+                    var selectedCategory = Named(attribute, "Category");
+                    if (selectedCategory != null && string.IsNullOrWhiteSpace(selectedCategory)) { Error(member, "Category must be a nonempty display name."); continue; }
                     var availabilityName = Named(attribute, "Availability");
                     var availability = "null";
                     if (availabilityName != null) {
@@ -112,7 +114,7 @@ namespace RiseOn.Debug.Generator {
                     } else { Error(member, "Unsupported Debug member signature."); continue; }
                     body.AppendLine("}"); source.Append(body);
                     var widgetKind = member is IMethodSymbol form && kind is "DebugActionAttribute" && form.Parameters.Length > 0 ? "Form" : kind.Replace("Debug", "").Replace("Attribute", "");
-                    registrations.Add("global::RiseOn.Debug.DebugCatalog.RegisterGenerated(" + Quote(key) + ", " + Quote(label) + ", " + Quote(compilation.AssemblyName) + ", " + Quote(widgetKind) + ", " + factory + ", " + availability + ", " + Quote(availabilityName) + ");");
+                    registrations.Add("global::RiseOn.Debug.DebugCatalog.RegisterGenerated(" + Quote(key) + ", " + Quote(label) + ", " + Quote(compilation.AssemblyName) + ", " + Quote(widgetKind) + ", " + factory + ", " + availability + ", " + Quote(availabilityName) + ", " + Quote(selectedCategory) + ");");
                 }
                 source.AppendLine("[global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.AfterAssembliesLoaded)]\n#if UNITY_EDITOR\n[global::UnityEditor.InitializeOnLoadMethod]\n#endif\nprivate static void __DebugRegister() {");
                 foreach (var registration in registrations) source.AppendLine(registration);

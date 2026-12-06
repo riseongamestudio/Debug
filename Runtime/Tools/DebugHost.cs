@@ -35,7 +35,7 @@ namespace RiseOn.Debug {
             if (DebugSdk.BuildType is DebugBuildType.Final) throw new InvalidOperationException("Debug host cannot run in Final.");
             if (DebugToolsSdk.host != null && DebugToolsSdk.host != this) { Destroy(gameObject); return; }
             var issues = settings.Validate(); if (issues.Length > 0) throw new InvalidOperationException(string.Join("\n", issues));
-            if (settings.panel == null || settings.style == null) throw new InvalidOperationException("Apply Debug settings to create the panel and bind the stylesheet.");
+            if (settings.panel == null || settings.style == null) throw new InvalidOperationException(DebugApply.Label + " to create the panel and bind the stylesheet.");
             config = settings; initialized = true; DebugToolsSdk.host = this;
             DontDestroyOnLoad(gameObject);
             panel = Instantiate(config.panel); panel.sortingOrder = config.sortingOrder;
@@ -44,8 +44,18 @@ namespace RiseOn.Debug {
             root.RegisterCallback<AttachToPanelEvent>(_ => RefreshTheme());
             RefreshTheme();
             safe = new VisualElement { name = "debug-safe", pickingMode = PickingMode.Ignore }; safe.style.position = Position.Absolute; root.Add(safe);
-            bubble = new Button(() => { if (!dragged) ShowMenu(!menuOpen); }) { text = "D", name = "debug-bubble" };
+            bubble = new Button(() => { if (!dragged) ShowMenu(!menuOpen); }) { name = "debug-bubble", tooltip = "Open Debug tools" };
             bubble.AddToClassList("debug-bubble"); safe.Add(bubble);
+            var icon = new VisualElement { name = "debug-bubble-icon", pickingMode = PickingMode.Ignore };
+            icon.style.width = 24; icon.style.height = 24; icon.style.alignSelf = Align.Center;
+            icon.generateVisualContent += context => {
+                var painter = context.painter2D;
+                painter.strokeColor = icon.resolvedStyle.color; painter.lineWidth = 2;
+                painter.lineCap = LineCap.Round; painter.lineJoin = LineJoin.Round;
+                painter.BeginPath(); painter.MoveTo(new Vector2(4, 6)); painter.LineTo(new Vector2(10, 12)); painter.LineTo(new Vector2(4, 18)); painter.Stroke();
+                painter.BeginPath(); painter.MoveTo(new Vector2(13, 18)); painter.LineTo(new Vector2(20, 18)); painter.Stroke();
+            };
+            bubble.Add(icon);
             hud = new Label { name = "debug-stats", pickingMode = PickingMode.Ignore }; hud.AddToClassList("debug-stats"); safe.Add(hud);
             hud.style.display = DisplayStyle.None; hud.style.opacity = 0;
             statsVisible = DebugSdk.BuildType is DebugBuildType.Tester && DebugSdk.IsEnabled(DebugFeature.Performance);

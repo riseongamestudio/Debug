@@ -4,6 +4,28 @@ Thay đổi của `com.riseon.debug` theo [Keep a Changelog](https://keepachange
 
 ## [Unreleased]
 
+Version đề xuất cho người phát hành: **3.0.0** (major).
+
+### Sửa
+
+- Dev nâng từ cấu hình đã Apply flags and tools bằng bản cũ phải bấm **Apply flags and tools** một lần sau khi nâng cấp; trang settings và lỗi trước Play/build nêu rõ cần sinh lại dữ liệu category cho Player.
+- Người bảo trì dùng contract thao tác chung cho nút, xác nhận, Undo và thông báo; generator checks kiểm toàn bộ chuỗi source và README, cùng CHANGELOG [Unreleased].
+- Dev dùng nhóm Debug của assembly sở hữu qua API PackageInfo.FindForAssembly chính thức trong Editor; generator không đọc Library hay quét asmdef. Dev bấm Apply flags and tools để lưu category của cả Others vào cấu hình Player; build chặn khi catalog chưa Apply flags and tools. Tác giả package khai displayName hợp lệ trong package.json của owner.
+- Dev rời trang chỉ được hỏi Apply flags and tools/Discard khi authoring đã đổi trong lần mở hiện tại; Undo về trạng thái lúc mở trang bỏ câu hỏi.
+- Dev đọc cùng nhãn Apply flags and tools ở status, nút, xác nhận và thông báo lỗi; kéo group/row bằng nhãn căn giữa, Drag row đứng trước các nút sắp xếp.
+- Người bảo trì chạy test category mà không giữ registration thử trong catalog của các test kế tiếp.
+
+### Thay đổi
+
+- Dev cài Utils 5.1.1, Serializables 2.3.1 và Propositions 2.1.0 từ registry RiseOn.
+- Dev đọc nhóm Others theo displayName package bỏ tiền tố RiseOn; code game dùng nhóm Game hoặc Category trên attribute. Caption bắt đầu bằng động từ, không lặp tên nhóm.
+- Tác giả generator/custom registration truyền thêm category ở tham số cuối DebugCatalog.RegisterGenerated (null để Editor xác định từ source là tên assembly sở hữu) và build lại generator. Source assembly/member key giữ identity; package chứa analyzer riêng phải biên dịch lại theo chữ ký mới.
+- Dev chọn Apply flags and tools / Revert authoring edits và Apply flags and tools/Discard khi rời trang; source refactor dùng source control riêng.
+- Dev chuyển DebugSettings.asset cùng .meta sang Assets/RiseOn/Debug/Editor/Resources và compiler input sang Assets/RiseOn/Debug/Generated trước Apply flags and tools. Input Play riêng máy nằm Generated/Local. Tool không tự chuyển asset cũ.
+- Dev sắp xếp tab/group/row bằng icon SDF chung của Utils; kéo từ nhãn Drag tab/group/row.
+- Tester cuộn Others để đọc đầy đủ caption và form; widget giữ chiều cao nội dung khi đi cùng nút Pin.
+- Tester mở menu bằng biểu tượng terminal vector ở bubble, theo theme và không phụ thuộc glyph font.
+
 ## [2.0.0] - 2026-12-05
 
 ### Phát hành

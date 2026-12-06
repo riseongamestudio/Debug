@@ -30,3 +30,7 @@ Người kiểm lint dùng python tools/riseon.py check --root . --all --worktre
 ## Sorting order
 
 0–9999 UI game; 10000–19999 màn che Scene; 20000–29999 Debug Unity (mặc định 25000); 30000–32767 native/OS giả lập Editor. Debug chỉ kiểm dải của mình.
+
+Người bảo trì dùng `DebugApply` trong Runtime làm nguồn duy nhất cho nhãn thao tác. Generator checks dùng Roslyn để đọc literal, cả nhánh chưa compile; Markdig 0.37.0 (chỉ dependency của tests) đọc CommonMark trong mọi README và CHANGELOG [Unreleased]. Dev chạy `dotnet restore Generator~/Tests/GeneratorChecks.csproj --locked-mode` rồi `dotnet run --project Generator~/Tests/GeneratorChecks.csproj -c Release --no-restore` bằng SDK 8.0.408; không sửa lịch sử đã phát hành để làm check xanh.
+
+Người phát hành cập nhật hash phần lịch sử trong `Generator~/Tests/Program.cs` khi chuyển [Unreleased] thành release; hash hiện tại khóa nội dung đã phát hành. Người bảo trì giữ các ca kiểm âm cho literal, constant qua nhiều file, nhánh chưa compile và cấu trúc CommonMark.
