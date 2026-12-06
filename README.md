@@ -44,7 +44,7 @@ Dev dùng cấu hình registry sau:
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames"] }
   ],
-  "dependencies": { "com.riseon.debug": "2.0.0" }
+  "dependencies": { "com.riseon.debug": "3.0.0" }
 }
 ```
 <!-- /riseon:self-install -->
@@ -85,7 +85,7 @@ CLI của entry point game nhận `-riseonBuildType Final|Tester|Marketing`; thi
 | Contract/flags | Đọc loại build, const flags, bật/tắt object trong Awake; giữ ở Final | [Runtime](Runtime/README.md) |
 | Tools | Widgets, menu/layout, console, stats, Capture/prefs; non-Final | [Tools](Runtime/Tools/README.md) |
 | Editor | Apply flags and tools và rename, request adapter và settings/menu builder | [Editor](Editor/README.md) |
-| Generator | DLL Roslyn đi kèm; người dùng không cần .NET SDK | [Đóng góp](https://github.com/riseongamestudio/Debug/blob/v2.0.0/CONTRIBUTING.md) |
+| Generator | DLL Roslyn đi kèm; người dùng không cần .NET SDK | [Đóng góp](https://github.com/riseongamestudio/Debug/blob/v3.0.0/CONTRIBUTING.md) |
 
 Overlay mặc định **25000**, chỉ nhận **20000–29999**; dev chỉnh trên trang Debug. Bubble mặc định Top Right, HUD Top Left, offset 16 UI units. Đây là lựa chọn RiseOn. Ngân sách thử: 500 logs, tổng 1 MiB text kể cả pending, 8 KiB/entry, stats 4 Hz; object overhead nằm ngoài text budget. Gesture 3 tap/0.75 s/80 UI units và fade 150 ms là mốc thử, cần nghiệm thu trên thiết bị của game.
 
