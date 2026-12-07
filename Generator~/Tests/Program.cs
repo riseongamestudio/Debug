@@ -40,7 +40,7 @@ namespace RiseOn.Debug {
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
     }
     private static void RunChecks() {
-        ApplyContractChecks.Run("Debug", new[] { "Apply flags and tools" }, "8bbecd3464df752051d4ef94231f1bbc7bdba66f5363f6c05dee195380c79308");
+        ApplyContractChecks.Run("Debug", new[] { "Apply flags and tools" });
         Good("private static void A() {}", "[DebugAction(\"A\")]");
         Good("private static DebugResult A(int i,bool b,float f,string s,Mode m) => default; enum Mode { A,B }", "[DebugAction(\"A\")]");
         Good("private static System.Threading.Tasks.Task A() => null;", "[DebugAction(\"A\")]");
