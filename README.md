@@ -44,7 +44,7 @@ Dev dùng cấu hình registry sau:
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames"] }
   ],
-  "dependencies": { "com.riseon.debug": "3.0.0" }
+  "dependencies": { "com.riseon.debug": "3.0.1" }
 }
 ```
 <!-- /riseon:self-install -->
