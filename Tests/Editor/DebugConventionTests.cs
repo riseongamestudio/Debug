@@ -53,13 +53,18 @@ namespace RiseOn.Debug.Tests {
             var source = DebugProjectSettings.Find();
             var settings = UnityEngine.Object.Instantiate(source); settings.name = source.name;
             var input = File.ReadAllBytes(DebugCompiler.SharedInput);
+            var original = File.Exists(DebugCompiler.Snapshot) ? File.ReadAllBytes(DebugCompiler.Snapshot) : null;
             try {
+                DebugCompiler.WriteSnapshot(source);
                 settings.tools.sortingOrder++;
                 Assert.That(DebugCompiler.IsApplied(settings), Is.False);
                 DebugCompiler.Discard(settings, null);
                 Assert.That(DebugCompiler.IsApplied(settings), Is.True);
                 Assert.That(File.ReadAllBytes(DebugCompiler.SharedInput), Is.EqualTo(input));
-            } finally { UnityEngine.Object.DestroyImmediate(settings); }
+            } finally {
+                UnityEngine.Object.DestroyImmediate(settings);
+                if (original != null) File.WriteAllBytes(DebugCompiler.Snapshot, original); else File.Delete(DebugCompiler.Snapshot);
+            }
         }
         [Test] public void DiscardBeforeFirstApplyRestoresEntryAuthoring() {
             var original = File.Exists(DebugCompiler.Snapshot) ? File.ReadAllBytes(DebugCompiler.Snapshot) : null;

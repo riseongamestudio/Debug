@@ -20,9 +20,9 @@ Dev cài package từ registry RiseOn theo cấu hình bên dưới.
 |---|---|---|---|
 | Unity | 6000.3 | Unity Hub | Dev chạy Editor/Player và UI Toolkit |
 | Odin Inspector | Bản có license | Cài từ Asset Store | Dev sửa Settings, cây Propositions và numeric range; mọi assembly RiseOn cần Odin |
-| com.riseon.utils | 5.1.1 | Tự cài theo package.json, registry RiseOn | Dev dùng SettingsSection, lựa chọn, Undo/save và CodeRename |
-| com.riseon.propositions | 2.1.0 | Tự cài theo package.json, registry RiseOn | Dev khai cây cờ khi authoring và read-only accessors |
-| com.riseon.serializables | 2.3.1 | Tự cài theo package.json, registry RiseOn | Dev chọn kiểu có policy |
+| com.riseon.utils | 5.1.3 | Tự cài theo package.json, registry RiseOn | Dev dùng SettingsSection, lựa chọn, Undo/save và CodeRename |
+| com.riseon.propositions | 2.1.1 | Tự cài theo package.json, registry RiseOn | Dev khai cây cờ khi authoring và read-only accessors |
+| com.riseon.serializables | 3.0.0 | Tự cài theo package.json, registry RiseOn | Dev chọn kiểu có policy |
 | com.unity.inputsystem | 1.19.0 | Tự cài theo package.json, Unity Registry | Tester dùng gesture khôi phục overlay |
 | com.unity.modules.uielements | 1.0.0 | Module có sẵn của Unity | Tester mở menu |
 | com.unity.modules.androidjni | 1.0.0 | Module có sẵn của Unity | Tester dùng theme light/dark Android |
@@ -33,7 +33,7 @@ Dev cài package từ registry RiseOn theo cấu hình bên dưới.
 
 ## Cài đặt
 
-Dev dùng clone local bằng `"com.riseon.debug": "file:D:/Unity/Projects/Debug"`, đổi đường dẫn tới clone của mình. Các dependency RiseOn trong package.json lấy theo version từ registry, gồm Propositions 2.1.0; dev thêm các scoped registry bên dưới cho cả cách cài local/Git. Khi phát triển đồng thời một dependency, dev có thể chủ động override riêng dependency đó bằng `file:` trong manifest của project thử.
+Dev dùng clone local bằng `"com.riseon.debug": "file:D:/Unity/Projects/Debug"`, đổi đường dẫn tới clone của mình. Các dependency RiseOn trong package.json lấy theo version từ registry, gồm Propositions 2.1.1; dev thêm các scoped registry bên dưới cho cả cách cài local/Git. Khi phát triển đồng thời một dependency, dev có thể chủ động override riêng dependency đó bằng `file:` trong manifest của project thử.
 
 Dev dùng cấu hình registry sau:
 
@@ -49,7 +49,7 @@ Dev dùng cấu hình registry sau:
 ```
 <!-- /riseon:self-install -->
 
-Git URL: `https://github.com/riseongamestudio/Debug.git`. Package Manager lấy các dependency theo version trong package.json từ registry như trên, gồm Utils 5.1.1, Serializables 2.3.1 và Propositions 2.1.0; dev cài Odin riêng.
+Git URL: `https://github.com/riseongamestudio/Debug.git`. Package Manager lấy các dependency theo version trong package.json từ registry như trên, gồm Utils 5.1.1, Serializables 3.0.0 và Propositions 2.1.1; dev cài Odin riêng.
 
 ## Tổng quan
 

@@ -76,7 +76,7 @@ namespace RiseOn.Debug.Editor {
             settings.tools.layout.appliedVersion = DebugApply.Version;
             EditorUtility.SetDirty(settings); DeferredSave.Request(settings);
             File.WriteAllText(SharedInput, BuildInput(settings), new UTF8Encoding(false));
-            Directory.CreateDirectory("UserSettings"); File.WriteAllText(Snapshot, EditorJsonUtility.ToJson(settings));
+            WriteSnapshot(settings);
             WritePlayInput(); AssetDatabase.ImportAsset(SharedInput); UnityEditor.Compilation.CompilationPipeline.RequestScriptCompilation();
 
             static void ValidateDeletedFlags(DebugProjectSettings settings) {
@@ -116,6 +116,9 @@ namespace RiseOn.Debug.Editor {
             File.WriteAllText(LocalInput, "P|" + (int)DebugPlaySettings.instance.selection, new UTF8Encoding(false));
             File.WriteAllText(Path.Combine(Path.GetDirectoryName(LocalInput), ".gitignore"), "*\n", new UTF8Encoding(false));
             AssetDatabase.ImportAsset(LocalInput); UnityEditor.Compilation.CompilationPipeline.RequestScriptCompilation();
+        }
+        internal static void WriteSnapshot(DebugProjectSettings settings) {
+            Directory.CreateDirectory("UserSettings"); File.WriteAllText(Snapshot, EditorJsonUtility.ToJson(settings));
         }
         internal static bool Changed(DebugProjectSettings settings, string entrySnapshot) {
             if (entrySnapshot == null) return true;

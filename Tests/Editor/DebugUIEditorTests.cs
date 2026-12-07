@@ -19,7 +19,7 @@ namespace RiseOn.Debug.Tests {
             const string customPath = "Assets/DebugUIStyleTest.uss";
             var settings = ScriptableObject.CreateInstance<DebugProjectSettings>();
             var applied = File.ReadAllBytes(DebugCompiler.SharedInput);
-            var snapshot = File.ReadAllBytes(DebugCompiler.Snapshot);
+            var snapshot = File.Exists(DebugCompiler.Snapshot) ? File.ReadAllBytes(DebugCompiler.Snapshot) : null;
             try {
                 File.WriteAllText(customPath, ".debug-menu { border-radius: 17px; }");
                 AssetDatabase.ImportAsset(customPath);
@@ -33,7 +33,7 @@ namespace RiseOn.Debug.Tests {
                 Assert.That(settings.tools.style, Is.SameAs(style));
             } finally {
                 File.WriteAllBytes(DebugCompiler.SharedInput, applied);
-                File.WriteAllBytes(DebugCompiler.Snapshot, snapshot);
+                if (snapshot != null) File.WriteAllBytes(DebugCompiler.Snapshot, snapshot); else File.Delete(DebugCompiler.Snapshot);
                 AssetDatabase.ImportAsset(DebugCompiler.SharedInput);
                 AssetDatabase.DeleteAsset(customPath);
                 Object.DestroyImmediate(settings);

@@ -88,13 +88,14 @@ namespace RiseOn.Debug.Tests {
             var previous = focus.GetValue(null);
             var mouse = InputSystem.AddDevice<Mouse>("DebugAcceptanceMouse"); mouse.MakeCurrent();
             var render = new RenderTexture(Screen.width, Screen.height, 24); render.Create();
-            var camera = new GameObject("Debug input acceptance camera", typeof(Camera));
+            var camera = new GameObject("Debug input acceptance camera", typeof(Camera)).GetComponent<Camera>();
+            camera.targetTexture = render;
             try {
                 InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
                 InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
                 focus.SetValue(null, (Func<bool>)(() => true));
                 InputSystem.EnableDevice(mouse);
-                for (var frame = 0; frame < 12; ++frame) { Render(render); yield return null; }
+                for (var frame = 0; frame < 12; ++frame) { camera.Render(); yield return null; }
                 DebugToolsSdk.Close(); yield return new WaitForSecondsRealtime(.2f);
                 var root = DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement;
                 var center = root.Q("debug-bubble").worldBound.center;
@@ -104,32 +105,29 @@ namespace RiseOn.Debug.Tests {
                 var bubble = root.Q<Button>("debug-bubble");
                 bubble.RegisterCallback<PointerDownEvent>(_ => ++down, TrickleDown.TrickleDown); bubble.RegisterCallback<PointerUpEvent>(_ => ++up, TrickleDown.TrickleDown); bubble.clicked += () => ++clicked;
                 UnityEngine.Debug.Log($"DEBUG INPUT screen={Screen.width}x{Screen.height} root={root.worldBound} bubble={bubble.worldBound} point={position} picked={root.panel.Pick(center)?.name} mouseEnabled={mouse.enabled}");
-                yield return Click(mouse, position, render);
+                yield return Click(mouse, position, camera);
                 UnityEngine.Debug.Log($"DEBUG INPUT down={down} up={up} clicked={clicked} open={DebugToolsSdk.IsOpen} mouse={Mouse.current == mouse}");
                 Assert.That(DebugToolsSdk.IsOpen, Is.True, "Native UITK dispatch must receive the bubble press.");
                 DebugToolsSdk.SetCaptureMode(true); yield return new WaitForSecondsRealtime(.25f);
-                for (var i = 0; i < 3; ++i) yield return Click(mouse, new Vector2(8, Screen.height - 8), render);
+                for (var i = 0; i < 3; ++i) yield return Click(mouse, new Vector2(8, Screen.height - 8), camera);
                 yield return new WaitForSecondsRealtime(.25f);
                 Assert.That(DebugToolsSdk.IsCapturing, Is.False, "Completed Input System taps must restore Capture.");
             } finally {
                 InputSystem.RemoveDevice(mouse); focus.SetValue(null, previous);
-                UnityEngine.Object.Destroy(camera); render.Release(); UnityEngine.Object.Destroy(render);
+                UnityEngine.Object.Destroy(camera.gameObject); render.Release(); UnityEngine.Object.Destroy(render);
                 InputSystem.settings.backgroundBehavior = background;
                 InputSystem.settings.editorInputBehaviorInPlayMode = editorInput;
                 if (DebugToolsSdk.IsCapturing) DebugToolsSdk.SetCaptureMode(false);
                 DebugToolsSdk.Close();
             }
 
-            static IEnumerator Click(Mouse mouse, Vector2 position, RenderTexture render) {
+            static IEnumerator Click(Mouse mouse, Vector2 position, Camera camera) {
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
-                for (var frame = 0; frame < 2; ++frame) { Render(render); yield return null; }
+                for (var frame = 0; frame < 2; ++frame) { camera.Render(); yield return null; }
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = position }.WithButton(MouseButton.Left));
-                for (var frame = 0; frame < 4; ++frame) { Render(render); yield return null; }
+                for (var frame = 0; frame < 4; ++frame) { camera.Render(); yield return null; }
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
-                for (var frame = 0; frame < 4; ++frame) { Render(render); yield return null; }
-            }
-            static void Render(RenderTexture render) {
-                typeof(UnityEditor.EditorGUIUtility).GetMethod("RenderPlayModeViewCamerasInternal", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).Invoke(null, new object[] { render, 0, Vector2.zero, false, false });
+                for (var frame = 0; frame < 4; ++frame) { camera.Render(); yield return null; }
             }
         }
 #endif

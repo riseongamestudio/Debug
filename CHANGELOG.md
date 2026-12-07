@@ -4,6 +4,14 @@ Thay đổi của `com.riseon.debug` theo [Keep a Changelog](https://keepachange
 
 ## [Unreleased]
 
+### Thay đổi
+
+- Dev tích hợp cài `com.riseon.utils` tối thiểu 5.1.3 để rename trong settings (Preview/Refactor/Undo qua CodeRename) chạy tiến trình phân tích bằng GC workstation, không vượt giới hạn 60 giây ở lần chạy đầu.
+
+- Người kiểm chạy fixture input PlayMode bằng Camera.Render công khai và GameView; assertion vẫn kiểm thao tác chuột và triple-tap thật qua Input System.
+
+- Dev cài Serializables tối thiểu 3.0.0 và Propositions tối thiểu 2.1.1 từ registry RiseOn; dev dùng flags và tools với cùng dependency graph đã kiểm cùng các pack của nhóm.
+
 ## [3.0.0] - 2026-12-06
 
 ### Sửa
