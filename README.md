@@ -22,7 +22,7 @@ Dev cài package từ registry RiseOn theo cấu hình bên dưới.
 | Odin Inspector | Bản có license | Cài từ Asset Store | Dev sửa Settings, cây Propositions và numeric range; mọi assembly RiseOn cần Odin |
 | com.riseon.utils | 5.1.3 | Tự cài theo package.json, registry RiseOn | Dev dùng SettingsSection, lựa chọn, Undo/save và CodeRename |
 | com.riseon.propositions | 2.1.1 | Tự cài theo package.json, registry RiseOn | Dev khai cây cờ khi authoring và read-only accessors |
-| com.riseon.serializables | 3.0.0 | Tự cài theo package.json, registry RiseOn | Dev chọn kiểu có policy |
+| com.riseon.serializables | 3.0.1 | Tự cài theo package.json, registry RiseOn | Dev chọn kiểu có policy |
 | com.unity.inputsystem | 1.19.0 | Tự cài theo package.json, Unity Registry | Tester dùng gesture khôi phục overlay |
 | com.unity.modules.uielements | 1.0.0 | Module có sẵn của Unity | Tester mở menu |
 | com.unity.modules.androidjni | 1.0.0 | Module có sẵn của Unity | Tester dùng theme light/dark Android |
@@ -44,7 +44,7 @@ Dev dùng cấu hình registry sau:
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames"] }
   ],
-  "dependencies": { "com.riseon.debug": "3.0.1" }
+  "dependencies": { "com.riseon.debug": "3.0.2" }
 }
 ```
 <!-- /riseon:self-install -->

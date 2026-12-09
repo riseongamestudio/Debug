@@ -4,6 +4,10 @@ Thay đổi của `com.riseon.debug` theo [Keep a Changelog](https://keepachange
 
 ## [Unreleased]
 
+## [3.0.2] - 2026-12-09
+
+- Dev cài Serializables tối thiểu 3.0.1 đã được kiểm với các collection hiện dùng.
+
 ## [3.0.1] - 2026-12-07
 
 ### Thay đổi
