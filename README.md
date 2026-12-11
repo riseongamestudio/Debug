@@ -1,41 +1,41 @@
-# RiseOn Debug
+﻿# RiseOn Debug
 
-Dev dùng `com.riseon.debug` để chọn loại Player, khai cờ compile-time và dựng menu công cụ bằng attribute. Final giữ API loại build/cờ/component; Tester và Marketing có menu UI Toolkit, console trong menu và stats HUD riêng.
+Dev uses `com.riseon.debug` to select Player type, declare compile-time flag and build tool menu using attribute. Final holds API type build/flags/component; Tester and Marketing have their own UI Toolkit menu, menu console, and HUD stats.
 
-Dev cài package từ registry RiseOn theo cấu hình bên dưới.
+Dev installs the package from the RiseOn registry according to the configuration below.
 
-## Mục lục
+## Table of contents
 
-- [Yêu cầu](#yêu-cầu)
-- [Cài đặt](#cài-đặt)
-- [Tổng quan](#tổng-quan)
-- [Hướng dẫn nhanh](#hướng-dẫn-nhanh)
-- [Thành phần](#thành-phần)
-- [Lịch sử thay đổi](#lịch-sử-thay-đổi)
-- [Giấy phép](#giấy-phép)
+- [Request](#request)
+- [Settings](#installation)
+- [Overview](#overview)
+- [Quick Guide](#quick-guide)
+- [Ingredients](#ingredients)
+- [Change history](#change-history)
+- [License](#license)
 
-## Yêu cầu
+## Request
 
-| Phụ thuộc | Version | Cách có | Dùng cho |
+| Depends | Version | How to have | Used for |
 |---|---|---|---|
-| Unity | 6000.3 | Unity Hub | Dev chạy Editor/Player và UI Toolkit |
-| Odin Inspector | Bản có license | Cài từ Asset Store | Dev sửa Settings, cây Propositions và numeric range; mọi assembly RiseOn cần Odin |
-| com.riseon.utils | 5.1.3 | Tự cài theo package.json, registry RiseOn | Dev dùng SettingsSection, lựa chọn, Undo/save và CodeRename |
-| com.riseon.propositions | 2.1.1 | Tự cài theo package.json, registry RiseOn | Dev khai cây cờ khi authoring và read-only accessors |
-| com.riseon.serializables | 3.0.1 | Tự cài theo package.json, registry RiseOn | Dev chọn kiểu có policy |
-| com.unity.inputsystem | 1.19.0 | Tự cài theo package.json, Unity Registry | Tester dùng gesture khôi phục overlay |
-| com.unity.modules.uielements | 1.0.0 | Module có sẵn của Unity | Tester mở menu |
-| com.unity.modules.androidjni | 1.0.0 | Module có sẵn của Unity | Tester dùng theme light/dark Android |
-| com.unity.modules.jsonserialize | 1.0.0 | Module có sẵn của Unity | Dev lưu settings/prefs có kiểu |
-| com.annulusgames.lit-motion | 2.0.2 | Tự cài theo package.json, OpenUPM | Tester dùng animation theo unscaled time |
+| Unity | 6000.3 | Unity Hub | Dev runs Editor/Player and UI Toolkit |
+| Odin Inspector | Licensed version | Install from Asset Store | Dev edits Settings, Propositions tree and numeric range; every RiseOn assembly needs Odin |
+| com.riseon.utils | 6.1.3 | Self-installed according to package.json, registry RiseOn | Dev Settings usesSection, selection, Undo/save and CodeRename |
+| com.riseon.propositions | 2.1.1 | Self-installed according to package.json, registry RiseOn | Dev declares the flag tree when authoring and read-only accessors |
+| com.riseon.serializables | 3.0.1 | Self-installed according to package.json, registry RiseOn | Dev chooses the type with policy |
+| com.unity.inputsystem | 1.19.0 | Self-install according to package.json, Unity Registry | Tester uses gesture to restore overlay |
+| com.unity.modules.uielements | 1.0.0 | Unity's available modules | Tester opens menu |
+| com.unity.modules.androidjni | 1.0.0 | Unity's available modules | Tester uses light/dark theme Android |
+| com.unity.modules.jsonserialize | 1.0.0 | Unity's available modules | Dev saves settings/prefs with type |
+| com.annulusgames.lit-motion | 2.0.2 | Self-install according to package.json, OpenUPM | Testers use animation according to unscaled time |
 
-“Tự cài” là Package Manager lấy dependency theo manifest, kể cả khi cài bằng Git URL. Odin có license được cài riêng; thiếu Odin chỉ còn các diagnostic Requirements.
+â€œSelf-installedâ€ means Package Manager retrieves dependencies according to the manifest, even when installing using Git URL. Odin has a separately installed license; Without Odin, only diagnostic Requirements remain.
 
-## Cài đặt
+## Setting
 
-Dev dùng clone local bằng `"com.riseon.debug": "file:D:/Unity/Projects/Debug"`, đổi đường dẫn tới clone của mình. Các dependency RiseOn trong package.json lấy theo version từ registry, gồm Propositions 2.1.1; dev thêm các scoped registry bên dưới cho cả cách cài local/Git. Khi phát triển đồng thời một dependency, dev có thể chủ động override riêng dependency đó bằng `file:` trong manifest của project thử.
+Dev uses local clone with `"com.riseon.debug": "file:D:/Unity/Projects/Debug"`, changing the path to his clone. RiseOn dependencies in package.json are taken by version from the registry, including Propositions 2.1.1; dev added the scoped registry below for both local/Git installation. When simultaneously developing a dependency, the dev can proactively override that dependency using `file:` in the test project's manifest.
 
-Dev dùng cấu hình registry sau:
+Dev uses the following registry configuration:
 
 <!-- riseon:self-install -->
 ```json
@@ -44,61 +44,61 @@ Dev dùng cấu hình registry sau:
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames"] }
   ],
-  "dependencies": { "com.riseon.debug": "3.0.2" }
+  "dependencies": { "com.riseon.debug": "3.0.3" }
 }
 ```
 <!-- /riseon:self-install -->
 
-Git URL: `https://github.com/riseongamestudio/Debug.git`. Package Manager lấy các dependency theo version trong package.json từ registry như trên, gồm Utils 5.1.1, Serializables 3.0.0 và Propositions 2.1.1; dev cài Odin riêng.
+Git URL: `https://github.com/riseongamestudio/Debug.git`. Package Manager retrieves dependencies by version in package.json from the registry as above, including Utils 5.1.1, Serializables 3.0.0 and Propositions 2.1.1; dev install Odin separately.
 
-## Tổng quan
+## Overview
 
-`Final=0`, `Tester=1`, `Marketing=2` là ba ngữ nghĩa cố định. Dev đọc `DebugSdk.BuildType`, `DebugSdk.IsEnabled(DebugFeature.Console)` và `DebugFlags.<Key>` trước Boot/Awake. Game/pack sở hữu policy SDK, save, camera và ý nghĩa lệnh.
+`Final=0`, `Tester=1`, `Marketing=2` are three fixed semantics. Dev reads `DebugSdk.BuildType`, `DebugSdk.IsEnabled(DebugFeature.Console)` and `DebugFlags.<Key>` before Boot/Awake. Game/pack has SDK policy, save, camera and command meaning.
 
-Dev cấu hình tại **Project Settings > RiseOn > Debug**. Mở trang không tạo asset. **Create Debug settings**, rồi **Apply flags and tools** để tạo cấu hình và compiler input. Apply flags and tools sinh cờ cho cả ba loại, không sửa callers. Thay đổi chưa Apply flags and tools chặn Play/build.
+Dev configured at **Project Settings > RiseOn > Debug**. Opening a page does not create assets. **Create Debug settings**, then **Apply flags and tools** to create configuration and compiler input. Apply flags and tools generates flags for all three types, does not edit callers. Changes have not been made. Apply flags and tools block Play/build.
 
-Editor Play mặc định Tester, lưu riêng máy và cần chờ compile khi đổi. Bấm **Build / Build And Run** mở lựa chọn ba loại ngang nhau, không nhớ lần trước. Cancel không build. Final chặn Development/Script Debugging/Autoconnect Profiler/Deep Profiling.
+Editor Play defaults to Tester, saved separately to the device and needs to wait for compilation before changing. Click **Build / Build And Run** to open a selection of three equal types, don't remember the last time. Cancel does not build. Final blocks Development/Script Debugging/Autoconnect Profiler/Deep Profiling.
 
-## Hướng dẫn nhanh
+## Quick Guide
 
-1. Dev cài Odin/dependencies, tạo settings rồi Apply flags and tools.
-2. Dev thêm key/cây trong Debug flags. Lá **Build type is** kết hợp And/Or/Not/AtLeast/AtMost/True/False; External chỉ dùng cây đọc được hoàn toàn lúc build. Runtime leaf/null/cycle là lỗi.
-3. Dev đặt declarations trong assembly riêng tham chiếu `RiseOn.Debug.Tools`, gate `ODIN_INSPECTOR` và `UNITY_EDITOR || DEBUG_TOOLS`. Class phải `static partial`; xem [ví dụ widgets](Runtime/Tools/README.md).
-4. Dev kéo phần tử trong Menu builder để sắp tab/group/row. **Others** cuối menu luôn chứa phần chưa có placement, nhóm theo displayName package bỏ tiền tố RiseOn, tìm theo nhóm/nhãn. Dev đặt caption bắt đầu bằng động từ và không lặp tên nhóm; attribute Category ghi đè nhóm cho code game, mặc định Game khi không nằm trong package. Tác giả package khai displayName hợp lệ trong package.json của package sở hữu assembly. Editor dùng API PackageInfo.FindForAssembly để xác định owner; generator không đọc Library. Dev bấm Apply flags and tools sau khi thêm declaration hoặc đổi displayName để lưu category của cả Others cho Player Tester/Marketing. Rename member giữ placement cũ ở trạng thái orphan; chọn Reattach hoặc Remove. Ctrl+Z hoàn tác layout.
-5. Tester bấm bubble để mở; stats HUD mặc định hiện. Marketing có bubble nhưng HUD mặc định ẩn. Capture đóng dropdown đang mở, giấu UI Debug và dừng stats sampling; triple tap góc trên trái khôi phục. Game tự nối `StateChanged` để gate input/pause theo nhu cầu.
+1. Dev installs Odin/dependencies, creates settings then Apply flags and tools.
+2. Dev adds key/tree in Debug flags. Leaves **Build type is** combination And/Or/Not/AtLeast/AtMost/True/False; External only uses fully readable trees at build time. Runtime leaf/null/cycle is an error.
+3. Dev places declarations in separate assembly referencing `RiseOn.Debug.Tools`, gate `ODIN_INSPECTOR` and `UNITY_EDITOR || DEBUG_TOOLS`. Class must be `static partial`; see [widgets example](Runtime/Tools/README.md).
+4. Dev drags elements in Menu builder to arrange tab/group/row. **Others** at the end of the menu always contains a section without placement, grouped by displayName package, remove the RiseOn prefix, search by group/label. Dev sets the caption to start with a verb and does not repeat the group name; The Category attribute overrides the group for game code, defaults to Game when not in a package. The package author declares a valid displayName in the package.json of the package that owns the assembly. The editor uses the PackageInfo.FindForAssembly API to determine the owner; generator does not read Library. Dev click Apply flags and tools after adding declaration or changing displayName to save category of both Others for Player Tester/Marketing. Rename member keeps the old placement in orphan status; Select Reattach or Remove. Ctrl+Z undoes the layout.
+5. Tester presses bubble to open; Default HUD stats shown. Marketing has bubbles but the HUD is hidden by default. Capture closes open dropdowns, hides UI Debug and stops stats sampling; Triple tap the upper left corner to restore. The game automatically connects `StateChanged` to gate input/pause as needed.
 
-Custom builder tạo options như bình thường rồi gọi adapter:
+Custom builder creates options as usual and then calls adapter:
 
 ```csharp
 var type = RiseOn.Debug.Editor.DebugBuild.ParseArguments(System.Environment.GetCommandLineArgs());
 var report = RiseOn.Debug.Editor.DebugBuild.BuildPlayer(options, type);
 ```
 
-CLI của entry point game nhận `-riseonBuildType Final|Tester|Marketing`; thiếu argument là Final, sai/lặp/thiếu value là lỗi. Native Unity `-build` không đi qua adapter: chỉ dùng Final; non-Final phải dùng `-executeMethod` với entry point trên. Dev không thêm symbols Debug vào Player Settings/Build Profile.
+CLI of game entry point receives `-riseonBuildType Final|Tester|Marketing`; Missing argument is Final, wrong/duplicate/missing value is error. Native Unity `-build` does not pass through the adapter: only use Final; non-Final must use `-executeMethod` with the above entry point. Dev does not add Debug symbols to Player Settings/Build Profile.
 
-Đổi tên flag: **Preview renames → xem callers → Refactor → Apply flags and tools**. Refactor dùng CodeRename theo symbol, chỉ viết preview còn hợp lệ. Dev bấm Revert authoring edits để khôi phục authoring trên máy; scripts đã refactor không bị hoàn tác. Khi rời trang có thay đổi authoring trong lần mở hiện tại, dev chọn Apply flags and tools hoặc Discard authoring edits. Chỉ mở xem authoring đang pending không hiện câu hỏi; thay đổi đó vẫn cần Apply flags and tools trước Play/build. ID của component giữ nguyên khi đổi key. Xóa flag đang dùng bị chặn.
+Rename flags: **Preview renames â†’ view callers â†’ Refactor â†’ Apply flags and tools**. Refactor uses CodeRename according to symbols, only writing valid previews. Dev clicks Revert authoring edits to restore authoring on the computer; Refactored scripts are not undone. When leaving the page with authoring changes in the current opening, the developer selects Apply flags and tools or Discard authoring edits. Only opens to view pending authoring, does not show questions; That change still requires Apply flags and tools before Play/build. The component's ID remains the same when changing the key. Clear the currently used flag that is blocked.
 
-## Thành phần
+## Ingredient
 
-| Thành phần | Việc | Chi tiết |
+| Ingredients | Jobs | Details |
 |---|---|---|
-| Contract/flags | Đọc loại build, const flags, bật/tắt object trong Awake; giữ ở Final | [Runtime](Runtime/README.md) |
+| Contract/flags | Read build type, const flags, enable/disable objects in Awake; keep at Final | [Runtime](Runtime/README.md) |
 | Tools | Widgets, menu/layout, console, stats, Capture/prefs; non-Final | [Tools](Runtime/Tools/README.md) |
-| Editor | Apply flags and tools và rename, request adapter và settings/menu builder | [Editor](Editor/README.md) |
-| Generator | DLL Roslyn đi kèm; người dùng không cần .NET SDK | [Đóng góp](https://github.com/riseongamestudio/Debug/blob/v3.0.0/CONTRIBUTING.md) |
+| Editor | Apply flags and tools and rename, request adapter and settings/menu builder | [Editor](Editor/README.md) |
+| Generator | Included Roslyn DLL; users do not need the .NET SDK | [Contribute](https://github.com/riseongamestudio/Debug/blob/v3.0.0/CONTRIBUTING.md) |
 
-Overlay mặc định **25000**, chỉ nhận **20000–29999**; dev chỉnh trên trang Debug. Bubble mặc định Top Right, HUD Top Left, offset 16 UI units. Đây là lựa chọn RiseOn. Ngân sách thử: 500 logs, tổng 1 MiB text kể cả pending, 8 KiB/entry, stats 4 Hz; object overhead nằm ngoài text budget. Gesture 3 tap/0.75 s/80 UI units và fade 150 ms là mốc thử, cần nghiệm thu trên thiết bị của game.
+Default overlay **25000**, only accepts **20000â€“29999**; dev edit on the Debug page. Default Bubble Top Right, HUD Top Left, offset 16 UI units. This is the RiseOn option. Test budget: 500 logs, total 1 MiB text including pending, 8 KiB/entry, stats 4 Hz; object overhead is outside the text budget. Gesture 3 tap/0.75 s/80 UI units and fade 150 ms is a test mark, needs to be accepted on the game device.
 
-Dev dùng giao diện do pack sở hữu: Debug là công cụ non-Final nên không có View Prefab hay picker Panel/USS. Menu builder và attributes vẫn cấu hình nội dung. Các tham chiếu Panel/USS đã lưu vẫn được giữ qua Apply flags and tools.
+Dev uses the interface owned by the package: Debug is a non-Final tool so there is no View Prefab or Picker Panel/USS. The menu builder and attributes still configure the content. Saved Panel/USS references are retained via Apply flags and tools.
 
-Dev kiểm theme menu, console, controls, bubble và HUD theo Editor skin trong Play/preview; Android theo Configuration.uiMode, iOS theo appearance của Unity view controller, Windows Player theo AppsUseLightTheme. Overlay kiểm lại mỗi 0,25 giây unscaled; đổi theme giữ nội dung/state hiện tại, kể cả dropdown Severity/typed choices đang mở. Đóng menu cũng đóng dropdown; mở lại menu giữ giá trị đã chọn. Player trên nền tảng khác giữ giao diện tối hiện có.
+Dev checks menu theme, console, controls, bubbles and HUD according to Editor skin in Play/preview; Android according to Configuration.uiMode, iOS according to the appearance of Unity view controller, Windows Player according to AppsUseLightTheme. Overlay rechecks every 0.25 seconds unscaled; Changing the theme keeps the current content/state, including the open Severity/typed choices dropdown. Closing the menu also closes the dropdown; reopen the menu keeping the selected value. Players on other platforms keep the existing dark theme.
 
-UI Toolkit hoạt động khi không có EventSystem. Debug không tạo/sửa EventSystem, action map, timeScale hoặc Android Back. Dev xử lý lỗi module input hiện hữu tại scene của mình. FPS là frame/unscaled time; ms/frame là frame interval. HUD ghi đúng counter Total Used Memory (MiB/N/A), không đo toàn bộ process memory.
+UI Toolkit works without EventSystem. Debug does not create/edit EventSystem, action map, timeScale or Android Back. Dev handles existing input module errors in his scene. FPS is frame/unscaled time; ms/frame is frame interval. The HUD correctly records the Total Used Memory (MiB/N/A) counter, not the entire process memory.
 
-## Lịch sử thay đổi
+## Change history
 
 Xem [CHANGELOG.md](CHANGELOG.md).
 
-## Giấy phép
+## License
 
 MIT, xem [LICENSE.md](LICENSE.md).
