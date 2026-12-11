@@ -35,7 +35,7 @@ Local: `"com.riseon.debug": "file:D:/path/to/Debug"`.
 
 ## Quick start
 
-Install dependencies and Odin, create Debug settings, apply flags and tools, then declare keys and tool widgets from an assembly that references `RiseOn.Debug.Tools`.
+Install dependencies and Odin, create Debug settings, click **Apply flags and tools**, then declare keys and tool widgets from an assembly that references `RiseOn.Debug.Tools`.
 
 ## Components
 

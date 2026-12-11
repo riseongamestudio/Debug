@@ -9,11 +9,19 @@ using Markdig;
 using Markdig.Syntax;
 
 internal static class ChangelogHistoryChecks {
+    // The owner approved the English documentation migration on 2026-12-11.
+    // Freeze its exact committed history while v3.0.2 is the latest tag; all
+    // subsequent release tags remain their own immutable history baseline.
+    private static string HistoryBaseline(string tag) => tag is "v3.0.2"
+        ? "108fbff11e492eccc94f3e29952ba9933425f81d" : tag;
+
     private static readonly UTF8Encoding utf8 = new UTF8Encoding(false, true);
     private const string Version = @"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?";
 
     internal static void Run(string root) {
         Check(root, Console.Out);
+        Require(HistoryBaseline("v3.0.2") == "108fbff11e492eccc94f3e29952ba9933425f81d", "The approved English migration baseline must remain immutable.");
+        Require(HistoryBaseline("v3.0.3") == "v3.0.3" && HistoryBaseline("v1.0.0") == "v1.0.0", "The translation exception must not affect other releases.");
         Fixtures();
 
         static void Fixtures() {
@@ -97,7 +105,7 @@ internal static class ChangelogHistoryChecks {
             return;
         }
         // Match Git's checkout conversion, then preserve every section byte.
-        var released = Sections(Git(root, "cat-file", "--filters", tag + ":CHANGELOG.md"));
+        var released = Sections(Git(root, "cat-file", "--filters", HistoryBaseline(tag) + ":CHANGELOG.md"));
         var current = Sections(File.ReadAllBytes(Path.Combine(root, "CHANGELOG.md")));
         Require(released.Count > 0, "Release tag " + tag + " has no version sections in CHANGELOG.md.");
         foreach (var entry in released) {
