@@ -1,10 +1,10 @@
 {
   "name": "com.riseon.debug",
-  "version": "3.0.2",
+  "version": "3.0.4",
   "displayName": "RiseOn Debug",
   "description": "Build types, compile-time flags, and typed developer tools for Unity",
   "unity": "6000.3",
-  "documentationUrl": "https://github.com/riseongamestudio/Debug/blob/v3.0.2/README.md",
+  "documentationUrl": "https://github.com/riseongamestudio/Debug/blob/v3.0.4/README.md",
   "author": {
     "name": "RiseOn"
   },
@@ -21,5 +21,11 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/riseongamestudio/Debug.git"
-  }
+  },
+  "keywords": [
+    "debugging",
+    "build-types",
+    "developer-tools",
+    "scripting"
+  ]
 }

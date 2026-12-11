@@ -4,6 +4,9 @@ Thay đổi của `com.riseon.debug` theo [Keep a Changelog](https://keepachange
 
 ## [Unreleased]
 
+- Generator đăng ký debug action và option không còn tự chèn assembly attribute linker, tránh trùng khi nhiều RiseOn generator cùng chạy trong một assembly.
+- Consumers do not need to declare `AlwaysLinkAssembly`; remove any temporary consumer declaration after upgrading to this version.
+
 ## [3.0.2] - 2026-12-09
 
 - Dev cài Serializables tối thiểu 3.0.1 đã được kiểm với các collection hiện dùng.

@@ -63,6 +63,9 @@ namespace RiseOn.Debug {
         Check(Run("Consumer", "", new[] { "DEBUG_BUILD_TESTER", "DEBUG_TOOLS" }).Diagnostics.Any(d => d.Id is "DBG001"), "Missing adapter marker rejected");
         var linked = Run("Consumer", "using RiseOn.Debug; [assembly: UnityEngine.Scripting.AlwaysLinkAssembly] static partial class ExistingLink { [DebugAction(\"A\")] static void A() {} }", new[] { "UNITY_EDITOR" });
         Check(string.IsNullOrEmpty(compilationErrors), "Existing AlwaysLinkAssembly must compile: " + compilationErrors);
+        var alias = Run("Consumer", "using ResultAlias = RiseOn.Debug.DebugResult; using RiseOn.Debug; static partial class Fixture { [DebugAction(\"A\")] static ResultAlias A() => default; }", new[] { "UNITY_EDITOR" });
+        Check(!alias.Diagnostics.Any(d => d.Severity is DiagnosticSeverity.Error), "Type aliases preserve Debug action semantics");
+        Check(string.IsNullOrEmpty(compilationErrors), "Aliased Debug output compiles: " + compilationErrors);
         Check(!linked.GeneratedTrees.Any(t => t.ToString().Trim() is "[assembly: global::UnityEngine.Scripting.AlwaysLinkAssembly]"), "Do not duplicate an owner's link attribute");
         Check(linked.GeneratedTrees.Any(t => t.ToString().Contains("DebugWidgets.Action(\"A\", \"Consumer:ExistingLink.A\"")), "Actions carry the registered stable member key into execution");
         var category = Run("Consumer", "using RiseOn.Debug; static partial class Fixture { [DebugAction(\"Reset progress\", Category=\"Friendly Pack\")] static void Reset() {} }", new[] { "UNITY_EDITOR" });
