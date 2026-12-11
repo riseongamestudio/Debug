@@ -1,9 +1,9 @@
-# Contract và flags
+# Contracts and flags
 
-Dev tích hợp game/SDK đọc `DebugSdk.BuildType` trước init và tự áp policy của owner. Production assembly chỉ reference `RiseOn.Debug`, không reference Tools. Ba feature Commands/Console/Performance chỉ nói capability đã compile, không nói menu mở hay SDK ready.
+The game/SDK integration dev reads `DebugSdk.BuildType` before init and automatically applies the owner's policy. Production assembly only references `RiseOn.Debug` , not Tools. The three features Commands/Console/Performance only say compiled capabilities, not open menu or ready SDK.
 
-`DebugFlags.<Key>` là const theo compilation; kết hợp runtime state ở call site. `DebugFlagKey` có số ID ổn định. Dev thêm `DebugFlagActivator` vào object active ban đầu và chọn key; Awake gọi SetActive một lần. Flag false không strip object/code/assets của game. Component không chạy Awake trên object chưa active. Component kế thừa có protected virtual Awake.
+ `DebugFlags.<Key>` is const according to compilation; Combine runtime state at the call site.  `DebugFlagKey` has a stable ID number. Dev adds `DebugFlagActivator` to the initial active object and selects the key; Awake calls SetActive once. Flag false does not strip game objects/code/assets. Components do not run Awake on objects that are not active. Inherited components have protected virtual Awake.
 
-Key rename qua settings giữ ID; xóa key đang dùng phải sửa callers/components trước Apply flags and tools. Key serialized thiếu báo object/scene, không biến thành false. Final giữ contract, flags, enum và component; không có facade mở tools no-op.
+Key rename via settings keeps ID; If you delete the key you are using, you must edit callers/components before applying flags and tools. Serialized key lacks object/scene message, does not turn into false. Final holds the contract, flags, enum and components; no facade opens tools no-op.
 
-[Về README](../README.md)
+[About README](../README.md)

@@ -1,36 +1,36 @@
-# Đóng góp Debug
+# Debug Contribution
 
-Tác giả/reviewer đọc [luật RiseOn](https://github.com/riseongamestudio/upm/blob/a7d0a0a8dcaee38136a068e6699a4168cc6dea4c/CONTRIBUTING.md). C# dùng BOM/CRLF, không newline cuối; comments American English, const PascalCase, fields lowerCamelCase, public tối thiểu. Mọi asmdef gate Odin trừ Requirements. Không shim/fallback-success, không sửa SDK/game ngoài thao tác explicit.
+Author/reviewer reads [RiseOn rules]( https://github.com/riseongamestudio/upm/blob/a7d0a0a8dcaee38136a068e6699a4168cc6dea4c/CONTRIBUTING.md ). C# uses BOM/CRLF, not final newline; comments American English, const PascalCase, fields lowerCamelCase, minimum public. All Odin asmdef gates except Requirements. No shim/fallback-success, no SDK/game editing other than explicit operations.
 
 ## Generator
 
-Người sửa dùng .NET SDK 8.0.408:
+Editors using .NET SDK 8.0.408:
 
-```powershell
+ ```powershell
 ./tools/build-generator.ps1
 ./tools/build-generator.ps1 -Check
 dotnet restore Generator~/Tests/GeneratorChecks.csproj --locked-mode
 dotnet run --project Generator~/Tests/GeneratorChecks.csproj -c Release --no-restore
-```
+``` 
 
-Commit source, lockfiles, DLL có label RoslynAnalyzer và .meta. Người dùng pack không cần SDK. Giữ compilation của contract riêng, private helpers từng owner assembly và hook AfterAssembliesLoaded sau reset SubsystemRegistration; host dùng BeforeSceneLoad.
+Commit source, lockfiles, DLL with label RoslynAnalyzer and .meta. Pack users do not need the SDK. Keep the contract's compilation private, private helpers for each assembly owner and the AfterAssembliesLoaded hook after resetting SubsystemRegistration; host uses BeforeSceneLoad.
 
-DebugWidgets, DebugInput, DebugCatalog.RegisterGenerated và DebugPreference.BindGenerated có public access vì helper sinh trong assembly của owner gọi chúng. Consumer viết attributes/SDK, không gọi registry/widget helpers thủ công. Các descriptors/layout/host/collectors/settings còn lại là internal. DebugFlagActivator là component kế thừa được; dữ liệu/kết quả/attribute có thể sealed.
+DebugWidgets, DebugInput, DebugCatalog.RegisterGenerated and DebugPreference.BindGenerated have public access because the helper generated in the owner's assembly calls them. Consumer writes attributes/SDK, does not call registry/widget helpers manually. The remaining descriptors/layout/host/collectors/settings are internal. DebugFlagActivator is an inheritable component; data/results/attributes can be sealed.
 
-## Kiểm
+## Check
 
-Người kiểm tạo bản chép theo PackageTemplate/tools, có timeout, ngoài repo. Dependency local cũng phải chép. Không Unity GUI; không đưa license/secret vào package hoặc evidence. Thêm testables com.riseon.debug vào manifest bản chép. Chạy -runTests -testPlatform EditMode rồi PlayMode với -testResults; bỏ -quit để Test Framework tự thoát, xác nhận XML có số test thực.
+The tester creates copies according to PackageTemplate/tools, with timeout, outside the repo. Local dependencies must also be copied. No Unity GUI; Do not include license/secret in package or evidence. Add testables com.riseon.debug to the copy manifest. Run -runTests -testPlatform EditMode then PlayMode with -testResults; Remove -quit so that Test Framework exits automatically, confirming that the XML has real test numbers.
 
-Người kiểm fixture dùng -executeMethod RiseOn.Debug.Tests.DebugAcceptance.Setup -debugAcceptance trong bản chép trống; nó tạo settings/scene và chọn IL2CPP ARM64 Android. Chờ compile invocation tiếp theo. CompileMatrix kiểm một loại theo -riseonBuildType mỗi invocation với -buildTarget Android để tránh Unity đổi target/compile lại DLL đang load trong một process. BuildAndroid build APK bằng adapter; -debugClean thêm CleanBuildCache. Evidence nằm cạnh project trong thư mục evidence. Không scan payload Final.
+Fixture tester uses -executeMethod RiseOn.Debug.Tests.DebugAcceptance.Setup -debugAcceptance in empty copy; it creates settings/scene and selects IL2CPP ARM64 Android. Wait for the next compile invocation. CompileMatrix checks a type according to -riseonBuildType on each invocation with -buildTarget Android to avoid Unity retargeting/recompiling the loading DLL in a process. BuildAndroid builds APK using adapter; -debugClean adds CleanBuildCache. Evidence is located next to the project in the evidence folder. Do not scan Final payload.
 
-Người kiểm lifecycle chạy -executeMethod RiseOn.Debug.Tests.DebugLifecycleAcceptance.Run, không -quit; entry tự thoát sau hai lần Play tắt domain/scene reload. Mọi process vẫn có watchdog. Người kiểm chuyển Play selection bằng SelectTester/SelectMarketing/SelectFinal rồi chạy PlayMode ở invocation tiếp theo. Unity batchmode không thay kiểm touch/multitouch/keyboard/notch/nhiệt trên Android/iOS thật.
+Lifecycle tester runs -executeMethod RiseOn.Debug.Tests.DebugLifecycleAcceptance.Run, not -quit; The entry automatically exits after two times Play turns off domain/scene reload. Every process still has a watchdog. The tester switches Play selection with SelectTester/SelectMarketing/SelectFinal and then runs PlayMode in the next invocation. Unity batchmode does not change touch/multitouch/keyboard/notch/heat control on real Android/iOS.
 
-Người kiểm lint dùng python tools/riseon.py check --root . --all --worktree --json-output <ngoài-repo>. Chép các .meta Unity sinh từ đúng package copy về source, giữ GUID và bỏ meta của tooling được export-ignore. Trước release chạy generator parity/lint raw HEAD/dependencies online và CI, rồi nhận quyền push/tag riêng.
+The lint checker uses python tools/riseon.py check --root . --all --worktree --json-output <ngoài-repo> . Copy the .meta Unity generated from the correct copy package to the source, keep the GUID and leave the export-ignore tooling meta. Before release, run generator parity/lint raw HEAD/dependencies online and CI, then get separate push/tag permissions.
 
 ## Sorting order
 
-0–9999 UI game; 10000–19999 màn che Scene; 20000–29999 Debug Unity (mặc định 25000); 30000–32767 native/OS giả lập Editor. Debug chỉ kiểm dải của mình.
+0–9999 game UI; 10000–19999 veil Scene; 20000–29999 Debug Unity (default 25000); 30000–32767 native/OS emulator Editor. Debug only checks my range.
 
-Người bảo trì dùng `DebugApply` trong Runtime làm nguồn duy nhất cho nhãn thao tác. Generator checks dùng Roslyn để đọc literal, cả nhánh chưa compile; Markdig 0.37.0 (chỉ dependency của tests) đọc CommonMark trong mọi README và CHANGELOG [Unreleased]. Dev chạy `dotnet restore Generator~/Tests/GeneratorChecks.csproj --locked-mode` rồi `dotnet run --project Generator~/Tests/GeneratorChecks.csproj -c Release --no-restore` bằng SDK 8.0.408; không sửa lịch sử đã phát hành để làm check xanh.
+The maintainer uses `DebugApply` in Runtime as the sole source for action labels. Generator checks use Roslyn to read literals, including uncompiled branches; Markdig 0.37.0 (test dependencies only) reads CommonMark in all READMEs and CHANGELOGs [Unreleased]. Dev runs `dotnet restore Generator~/Tests/GeneratorChecks.csproj --locked-mode` then `dotnet run --project Generator~/Tests/GeneratorChecks.csproj -c Release --no-restore` using SDK 8.0.408; Do not edit the issued history to make a green check.
 
-Người bảo trì fetch đầy đủ lịch sử và tag (`git fetch --tags` nếu clone đã có đủ lịch sử). Generator checks đối chiếu từng mục version với tag phát hành `v<SemVer>` mới nhất có trong lịch sử HEAD, giữ nguyên từng byte sau checkout filter của Git; thêm mục version mới khi phát hành không cần cập nhật check. Repo chưa có tag phát hành sẽ in thông báo bỏ qua; CI checkout dùng `fetch-depth: 0`. Người bảo trì giữ các ca kiểm âm cho literal, constant qua nhiều file, nhánh chưa compile và cấu trúc CommonMark.
+The maintainer fetches the full history and tags ( `git fetch --tags` if the clone already has enough history). Generator checks compare each version entry with the latest `v<SemVer>` release tag available in the HEAD history, preserving each byte after Git's checkout filter; Add new version section when released, no need to update check. A repo without a release tag will print a skip message; CI checkout uses `fetch-depth: 0` . Maintainers keep check cases for literals, constants across multiple files, uncompiled branches, and CommonMark structures.

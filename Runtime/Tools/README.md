@@ -1,8 +1,8 @@
-# Công cụ và declarations
+# Tools and declarations
 
-Dev đóng góp từ assembly riêng reference `RiseOn.Debug.Tools`, defineConstraints `ODIN_INSPECTOR` và `UNITY_EDITOR || DEBUG_TOOLS`. Runtime generator gọi private member qua helper trong static partial class; không cần đăng ký thủ công. Không đặt cheat implementation vào production assembly.
+Dev contributes from private assemblies reference `RiseOn.Debug.Tools` , defineConstraints `ODIN_INSPECTOR` and `UNITY_EDITOR || DEBUG_TOOLS` . Runtime generator calls private member via helper in static partial class; No need for manual registration. Do not put cheat implementation in production assembly.
 
-```csharp
+ ```csharp
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using RiseOn.Debug;
@@ -27,22 +27,22 @@ internal static partial class Diagnostics {
     [DebugOption("Show status")] private static string Status => "Ready";
     [DebugElement("Show preview")] private static VisualElement Preview() { return new Label("Owner content"); }
 }
-```
+``` 
 
-Dev đặt caption bắt đầu bằng động từ, bỏ tên pack/nhóm khỏi caption. Editor tìm package sở hữu assembly qua API PackageInfo.FindForAssembly, bỏ tiền tố RiseOn trong displayName để nhóm Others; dev bấm Apply flags and tools để lưu category cho cả phần tử chưa đặt vào layout; Player chỉ đọc category đã Apply flags and tools hoặc Category tường minh trên attribute; code game mặc định nhóm Game và có thể đặt Category riêng trên attribute. Source assembly và member key vẫn dùng cho identity và tooltip.
+Dev puts the caption starting with a verb, removes the pack/group name from the caption. Editor finds the package that owns the assembly via the PackageInfo.FindForAssembly API, removing the RiseOn prefix in displayName to group Others; The dev clicks Apply flags and tools to save the category for all elements that have not been placed in the layout; Player only reads categories that have applied flags and tools or categories explicitly on the attribute; The game code defaults to the Game group and can set a separate Category on the attribute. Source assembly and member key are still used for identity and tooltip.
 
-Đây là fixture minh họa hình dạng declaration. Game thay thân lệnh bằng outcome thật. Action hỗ trợ void/DebugResult/Task/Task<DebugResult>, không/một/nhiều tham số bool/int/float/string/enum. Option hỗ trợ các kiểu đó; chỉ getter thành label. `DebugParameter(Choices = nameof(Provider))` chọn value list cho tham số. Provider trả IReadOnlyList<DebugChoice<T>>, labels phải rõ và duy nhất. Không hỗ trợ overload, generic/instance/indexer/object graph. Range là Odin PropertyRange trên property.
+This is a fixture illustrating the declaration shape. The game replaces the command body with the actual outcome. Action supports void/DebugResult/Task/Task <DebugResult> , zero/one/more bool/int/float/string/enum parameters. Option supports those types; just getter to label.  `DebugParameter(Choices = nameof(Provider))` selects the value list for the parameter. Provider returns IReadOnlyList <DebugChoice<T> >, labels must be clear and unique. Does not support overloading, generic/instance/indexer/object graph. Range is Odin PropertyRange on property.
 
-Dev đặt `Availability = nameof(Ready)` trên attribute; method static không tham số trả `DebugResult`. Pack kiểm trước getter và khi bấm; Unavailable hiện lý do. Async giữ khóa theo stable member key suốt phiên, kể cả khi availability dựng lại view; exception/cancellation hiện Failed; không timeout/retry hoặc replay action khi khởi động.
+Dev puts `Availability = nameof(Ready)` on attribute; static method without parameters returns `DebugResult` . Pack checks before getter and when clicked; Unavailable reason. Async keeps the stable member key throughout the session, even when availability rebuilds the view; exception/cancellation shows Failed; No timeout/retry or replay action on startup.
 
-Custom factory trả VisualElement; owner unsubscribe/dispose khi DetachFromPanelEvent. Menu giấu toàn bộ custom content khi Capture; availability mất thì detach nội dung để owner bỏ reference scene. Preview EditMode không gọi factory/getter/setter/action/provider của owner; custom content thật xem trong Play.
+Custom factory returns VisualElement; owner unsubscribe/dispose when DetachFromPanelEvent. Menu hides all custom content when Capture; If availability is lost, detach the content so the owner can remove the reference scene. Preview EditMode does not call the owner's factory/getter/setter/action/provider; Real custom content is seen in Play.
 
-Tester pin phần tử sang Pinned giữ cùng cell và state theo member, không nhân đôi callback. Custom content được detach/dispose rồi gọi factory mới khi Pin/Unpin; owner giữ state cần sống qua remount bên ngoài VisualElement. Form inputs và khóa action không phụ thuộc lifetime custom view. Chuyển tab fade unscaled, giữ content gắn panel và khóa picking trong lúc rời tab cũ. Collapse, tab, vị trí bubble chuẩn hóa trong safe area và input form nhớ riêng app/type/member/schema. Project layout chỉ thay từ settings. Đổi label tab/group không đổi ID; member rename tạo orphan. Form nhớ input, không nhớ kết quả lệnh.
+Tester pins an element to Pinned keeping the same cell and state according to the member, without duplicating the callback. Custom content is detach/dispose and then call a new factory when Pin/Unpin; The owner holds the state that needs to be passed through remount outside of VisualElement. Form inputs and action keys are independent of the lifetime custom view. Switch the tab to fade unscaled, keep the content paneled and lock picking while leaving the old tab. Collapse, tabs, standardized bubble position in safe area and input form remember app/type/member/schema separately. Project layout only changes from settings. Changing the tab/group label does not change the ID; member rename creates orphan. Form remembers input, not command results.
 
-`DebugPreference<T>` chỉ chứa giá trị bool/int/float/string/enum. Khai static field có default trong static partial class; generator bind key theo member/type/schema. Owner tự áp khi ready. Reset Debug preferences chỉ xóa keys của Debug; không đọc/xóa save game. Menu/Capture không lưu qua phiên chạy.
+ `DebugPreference<T>` only contains bool/int/float/string/enum values. Declare static field with default in static partial class; generator bind key according to member/type/schema. Owner applies automatically when ready. Reset Debug preferences only deletes Debug keys; Do not read/delete save games. Menu/Capture does not save across sessions.
 
-`DebugToolsSdk.Open/Close/IsOpen`, `SetCaptureMode/IsCapturing/CaptureReady`, `StatsVisible`, `StateChanged`, `ResetBubblePosition` là API non-Final. CaptureReady chỉ true sau khi visuals rời và picking tắt. Game tự gate polling/pause; gesture không giả consume InputAction của game.
+ `DebugToolsSdk.Open/Close/IsOpen` , `SetCaptureMode/IsCapturing/CaptureReady` , `StatsVisible` , `StateChanged` , `ResetBubblePosition` are non-Final APIs. CaptureReady is only true after visuals leave and picking turns off. Game automatically gate polling/pause; The gesture does not consume the game's InputAction.
 
-Console trong menu có severity/search/collapse/details/clear/copy/export ra persistentDataPath, kèm build info/dropped count. Collector hữu hạn, thread-safe; clear chỉ xóa buffer của pack. Export không gửi mạng và không tự lọc secret. Stats HUD đứng ngoài menu; recorder chỉ chạy khi HUD hiện, Dispose khi tắt/Capture.
+Console in the menu has severity/search/collapse/details/clear/copy/export to persistentDataPath, with build info/dropped count. Finite collector, thread-safe; clear just clears the pack buffer. Export does not send to the network and does not automatically filter secrets. Stats HUD stands out from the menu; Recorder only runs when HUD appears, Dispose when off/Capture.
 
-[Về README](../../README.md)
+[About README](../../README.md)
