@@ -1,6 +1,6 @@
 # Debug Contribution
 
-Author/reviewer reads [RiseOn rules]( https://github.com/riseongamestudio/upm/blob/d4a92b56619ddc7a8a123cd7ab482547fb8abc23/CONTRIBUTING.md ). C# uses BOM/CRLF, not final newline; comments American English, const PascalCase, fields lowerCamelCase, minimum public. All Odin asmdef gates except Requirements. No shim/fallback-success, no SDK/game editing other than explicit operations.
+Author/reviewer reads [RiseOn rules]( https://github.com/riseongamestudio/upm/blob/0341f04e9dee1d6cea59b1bcd6967e180d0eaa08/CONTRIBUTING.md ). C# uses BOM/CRLF, not final newline; comments American English, const PascalCase, fields lowerCamelCase, minimum public. All Odin asmdef gates except Requirements. No shim/fallback-success, no SDK/game editing other than explicit operations.
 
 ## Generator
 
