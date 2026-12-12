@@ -38,66 +38,68 @@ namespace RiseOn.Debug {
     private static int Main() {
         try { RunChecks(); return 0; }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
-    }
-    private static void RunChecks() {
-        ApplyContractChecks.Run("Debug", new[] { "Apply flags and tools" });
-        Good("private static void A() {}", "[DebugAction(\"A\")]");
-        Good("private static DebugResult A(int i,bool b,float f,string s,Mode m) => default; enum Mode { A,B }", "[DebugAction(\"A\")]");
-        Good("private static System.Threading.Tasks.Task A() => null;", "[DebugAction(\"A\")]");
-        Good("private static System.Threading.Tasks.Task<DebugResult> A() => null;", "[DebugAction(\"A\")]");
-        foreach (var type in new[] { "bool", "int", "float", "string", "Mode" }) Good("private static " + type + " A {get;set;} enum Mode { A,B }", "[DebugOption(\"A\")]");
-        Good("private static string A => \"value\";", "[DebugOption(\"A\")]");
-        Good("private static Mode @event { get; set; } enum Mode { @class, Other }", "[DebugOption(\"Escaped\")]");
-        Good("private static UnityEngine.UIElements.VisualElement A() => null;", "[DebugElement(\"A\")]");
-        Good("private static int A {get;set;} private static System.Collections.Generic.IReadOnlyList<DebugChoice<int>> Choices() => null;", "[DebugOption(\"A\",Choices=nameof(Choices))]");
-        Good("private static void A() {} private static DebugResult Ready() => default;", "[DebugAction(\"A\",Availability=nameof(Ready))]");
-        Bad("private void A() {}", "static partial class", "partial class");
-        Bad("private static int A() => 0;");
-        Bad("private static async void A() { await System.Threading.Tasks.Task.Yield(); }");
-        Bad("private static void A(object value) {}");
-        Bad("private static void A<T>() {}");
-        Bad("private static void A() {} private static void A(int x) {}");
-        Bad("private static void A() {}", "Availability=nameof(BadReady)", "private static bool BadReady()=>true;");
-        var symbols = new[] { "DEBUG_BUILD_TESTER", "DEBUG_BUILD_MARKETING", "DEBUG_TOOLS", "DEBUG_REQUEST_ADAPTER" };
-        Check(Run("Consumer", "", symbols).Diagnostics.Any(d => d.Id is "DBG001"), "Conflicting symbols rejected");
-        Check(Run("Consumer", "", new[] { "DEBUG_BUILD_TESTER", "DEBUG_TOOLS" }).Diagnostics.Any(d => d.Id is "DBG001"), "Missing adapter marker rejected");
-        var linked = Run("Consumer", "using RiseOn.Debug; [assembly: UnityEngine.Scripting.AlwaysLinkAssembly] static partial class ExistingLink { [DebugAction(\"A\")] static void A() {} }", new[] { "UNITY_EDITOR" });
-        Check(string.IsNullOrEmpty(compilationErrors), "Existing AlwaysLinkAssembly must compile: " + compilationErrors);
-        var alias = Run("Consumer", "using ResultAlias = RiseOn.Debug.DebugResult; using RiseOn.Debug; static partial class Fixture { [DebugAction(\"A\")] static ResultAlias A() => default; }", new[] { "UNITY_EDITOR" });
-        Check(!alias.Diagnostics.Any(d => d.Severity is DiagnosticSeverity.Error), "Type aliases preserve Debug action semantics");
-        Check(string.IsNullOrEmpty(compilationErrors), "Aliased Debug output compiles: " + compilationErrors);
-        Check(!linked.GeneratedTrees.Any(t => t.ToString().Trim() is "[assembly: global::UnityEngine.Scripting.AlwaysLinkAssembly]"), "Do not duplicate an owner's link attribute");
-        Check(linked.GeneratedTrees.Any(t => t.ToString().Contains("DebugWidgets.Action(\"A\", \"Consumer:ExistingLink.A\"")), "Actions carry the registered stable member key into execution");
-        var category = Run("Consumer", "using RiseOn.Debug; static partial class Fixture { [DebugAction(\"Reset progress\", Category=\"Friendly Pack\")] static void Reset() {} }", new[] { "UNITY_EDITOR" });
-        Check(category.GeneratedTrees.Any(t => t.ToString().Contains("\"Friendly Pack\"")), "Category metadata is independent from caption");
-        Check(string.IsNullOrEmpty(compilationErrors), "Category output compiles: " + compilationErrors);
-        foreach (var symbolsForCategory in new[] { new[] { "UNITY_EDITOR" }, new[] { "DEBUG_TOOLS", "DEBUG_BUILD_TESTER", "DEBUG_REQUEST_ADAPTER" } }) {
-            var automatic = Run("Technical.Assembly", "using RiseOn.Debug; static partial class Fixture { [DebugAction(\"Reset progress\")] static void Reset() {} }", symbolsForCategory, new FileInput("Technical.Assembly.UnityAdditionalFile.txt", "Z:/NoProjectOrLibrary"));
-            Check(!automatic.Diagnostics.Any(), "Automatic categories do not read Unity files during generation");
-            Check(string.IsNullOrEmpty(compilationErrors), "Automatic category registration compiles: " + compilationErrors);
-            Check(automatic.GeneratedTrees.Any(t => t.ToString().Contains(", null, null);")), "Automatic category is resolved by Editor and persisted for Player");
-        }
-        Check(Run("Consumer", "using RiseOn.Debug; static partial class Fixture { [DebugAction(\"Reset\", Category=\" \")] static void Reset() {} }", new[] { "UNITY_EDITOR" }).Diagnostics.Any(d => d.Id is "DBG001"), "Explicit blank category is rejected");
-        foreach (var pair in new[] { (Array.Empty<string>(), "Final", "false"), (new[] { "DEBUG_BUILD_TESTER", "DEBUG_TOOLS", "DEBUG_REQUEST_ADAPTER" }, "Tester", "true"), (new[] { "DEBUG_BUILD_MARKETING", "DEBUG_TOOLS", "DEBUG_REQUEST_ADAPTER" }, "Marketing", "false"), (new[] { "UNITY_EDITOR" }, "Marketing", "false") }) {
-            var result = Run("RiseOn.Debug", "", pair.Item1, new FileInput("Debug.RiseOnDebugGenerator.additionalfile", "V|1\nH|hash\nF|7|Flag|0|1|0|type\n"), new FileInput("DebugPlay.RiseOnDebugGenerator.additionalfile", "P|2"));
-            var text = string.Join("\n", result.GeneratedTrees.Select(t => t.ToString()));
-            Check(text.Contains("BuildType = DebugBuildType." + pair.Item2) && text.Contains("Flag = " + pair.Item3) && text.Contains("Flag = 7"), "Compiled contract " + pair.Item2);
-        }
-        Console.WriteLine("Generator checks passed: " + checks);
 
-        static void Good(string member, string attribute) {
-            var result = Run("Consumer", "using RiseOn.Debug; static partial class Fixture { " + attribute + member + " }", new[] { "UNITY_EDITOR" });
-            Check(!result.Diagnostics.Any(d => d.Severity is DiagnosticSeverity.Error), "Valid declaration");
-            Check(string.IsNullOrEmpty(compilationErrors), "Generated compilation: " + compilationErrors);
-            Check(result.GeneratedTrees.Any(t => t.ToString().Contains("__DebugRegister")), "Registration emitted");
-        }
-        static void Bad(string member, string find = null, string replace = null) {
-            var code = "using RiseOn.Debug; static partial class Fixture { [DebugAction(\"A\")]" + member + " }";
-            if (find is "Availability=nameof(BadReady)") code = code.Replace("[DebugAction(\"A\")]", "[DebugAction(\"A\",Availability=nameof(BadReady))]").Replace(" }", replace + " }");
-            else if (find != null) code = code.Replace(find, replace);
-            Check(Run("Consumer", code, new[] { "UNITY_EDITOR" }).Diagnostics.Any(d => d.Id is "DBG001"), "Invalid declaration rejected");
+        static void RunChecks() {
+            ApplyContractChecks.Run("Debug", new[] { "Apply flags and tools" });
+            Good("private static void A() {}", "[DebugAction(\"A\")]");
+            Good("private static DebugResult A(int i,bool b,float f,string s,Mode m) => default; enum Mode { A,B }", "[DebugAction(\"A\")]");
+            Good("private static System.Threading.Tasks.Task A() => null;", "[DebugAction(\"A\")]");
+            Good("private static System.Threading.Tasks.Task<DebugResult> A() => null;", "[DebugAction(\"A\")]");
+            foreach (var type in new[] { "bool", "int", "float", "string", "Mode" }) Good("private static " + type + " A {get;set;} enum Mode { A,B }", "[DebugOption(\"A\")]");
+            Good("private static string A => \"value\";", "[DebugOption(\"A\")]");
+            Good("private static Mode @event { get; set; } enum Mode { @class, Other }", "[DebugOption(\"Escaped\")]");
+            Good("private static UnityEngine.UIElements.VisualElement A() => null;", "[DebugElement(\"A\")]");
+            Good("private static int A {get;set;} private static System.Collections.Generic.IReadOnlyList<DebugChoice<int>> Choices() => null;", "[DebugOption(\"A\",Choices=nameof(Choices))]");
+            Good("private static void A() {} private static DebugResult Ready() => default;", "[DebugAction(\"A\",Availability=nameof(Ready))]");
+            Bad("private void A() {}", "static partial class", "partial class");
+            Bad("private static int A() => 0;");
+            Bad("private static async void A() { await System.Threading.Tasks.Task.Yield(); }");
+            Bad("private static void A(object value) {}");
+            Bad("private static void A<T>() {}");
+            Bad("private static void A() {} private static void A(int x) {}");
+            Bad("private static void A() {}", "Availability=nameof(BadReady)", "private static bool BadReady()=>true;");
+            var symbols = new[] { "DEBUG_BUILD_TESTER", "DEBUG_BUILD_MARKETING", "DEBUG_TOOLS", "DEBUG_REQUEST_ADAPTER" };
+            Check(Run("Consumer", "", symbols).Diagnostics.Any(d => d.Id is "DBG001"), "Conflicting symbols rejected");
+            Check(Run("Consumer", "", new[] { "DEBUG_BUILD_TESTER", "DEBUG_TOOLS" }).Diagnostics.Any(d => d.Id is "DBG001"), "Missing adapter marker rejected");
+            var linked = Run("Consumer", "using RiseOn.Debug; [assembly: UnityEngine.Scripting.AlwaysLinkAssembly] static partial class ExistingLink { [DebugAction(\"A\")] static void A() {} }", new[] { "UNITY_EDITOR" });
+            Check(string.IsNullOrEmpty(compilationErrors), "Existing AlwaysLinkAssembly must compile: " + compilationErrors);
+            var alias = Run("Consumer", "using ResultAlias = RiseOn.Debug.DebugResult; using RiseOn.Debug; static partial class Fixture { [DebugAction(\"A\")] static ResultAlias A() => default; }", new[] { "UNITY_EDITOR" });
+            Check(!alias.Diagnostics.Any(d => d.Severity is DiagnosticSeverity.Error), "Type aliases preserve Debug action semantics");
+            Check(string.IsNullOrEmpty(compilationErrors), "Aliased Debug output compiles: " + compilationErrors);
+            Check(!linked.GeneratedTrees.Any(t => t.ToString().Trim() is "[assembly: global::UnityEngine.Scripting.AlwaysLinkAssembly]"), "Do not duplicate an owner's link attribute");
+            Check(linked.GeneratedTrees.Any(t => t.ToString().Contains("DebugWidgets.Action(\"A\", \"Consumer:ExistingLink.A\"")), "Actions carry the registered stable member key into execution");
+            var category = Run("Consumer", "using RiseOn.Debug; static partial class Fixture { [DebugAction(\"Reset progress\", Category=\"Friendly Pack\")] static void Reset() {} }", new[] { "UNITY_EDITOR" });
+            Check(category.GeneratedTrees.Any(t => t.ToString().Contains("\"Friendly Pack\"")), "Category metadata is independent from caption");
+            Check(string.IsNullOrEmpty(compilationErrors), "Category output compiles: " + compilationErrors);
+            foreach (var symbolsForCategory in new[] { new[] { "UNITY_EDITOR" }, new[] { "DEBUG_TOOLS", "DEBUG_BUILD_TESTER", "DEBUG_REQUEST_ADAPTER" } }) {
+                var automatic = Run("Technical.Assembly", "using RiseOn.Debug; static partial class Fixture { [DebugAction(\"Reset progress\")] static void Reset() {} }", symbolsForCategory, new FileInput("Technical.Assembly.UnityAdditionalFile.txt", "Z:/NoProjectOrLibrary"));
+                Check(!automatic.Diagnostics.Any(), "Automatic categories do not read Unity files during generation");
+                Check(string.IsNullOrEmpty(compilationErrors), "Automatic category registration compiles: " + compilationErrors);
+                Check(automatic.GeneratedTrees.Any(t => t.ToString().Contains(", null, null);")), "Automatic category is resolved by Editor and persisted for Player");
+            }
+            Check(Run("Consumer", "using RiseOn.Debug; static partial class Fixture { [DebugAction(\"Reset\", Category=\" \")] static void Reset() {} }", new[] { "UNITY_EDITOR" }).Diagnostics.Any(d => d.Id is "DBG001"), "Explicit blank category is rejected");
+            foreach (var pair in new[] { (Array.Empty<string>(), "Final", "false"), (new[] { "DEBUG_BUILD_TESTER", "DEBUG_TOOLS", "DEBUG_REQUEST_ADAPTER" }, "Tester", "true"), (new[] { "DEBUG_BUILD_MARKETING", "DEBUG_TOOLS", "DEBUG_REQUEST_ADAPTER" }, "Marketing", "false"), (new[] { "UNITY_EDITOR" }, "Marketing", "false") }) {
+                var result = Run("RiseOn.Debug", "", pair.Item1, new FileInput("Debug.RiseOnDebugGenerator.additionalfile", "V|1\nH|hash\nF|7|Flag|0|1|0|type\n"), new FileInput("DebugPlay.RiseOnDebugGenerator.additionalfile", "P|2"));
+                var text = string.Join("\n", result.GeneratedTrees.Select(t => t.ToString()));
+                Check(text.Contains("BuildType = DebugBuildType." + pair.Item2) && text.Contains("Flag = " + pair.Item3) && text.Contains("Flag = 7"), "Compiled contract " + pair.Item2);
+            }
+            Console.WriteLine("Generator checks passed: " + checks);
+
+            static void Good(string member, string attribute) {
+                var result = Run("Consumer", "using RiseOn.Debug; static partial class Fixture { " + attribute + member + " }", new[] { "UNITY_EDITOR" });
+                Check(!result.Diagnostics.Any(d => d.Severity is DiagnosticSeverity.Error), "Valid declaration");
+                Check(string.IsNullOrEmpty(compilationErrors), "Generated compilation: " + compilationErrors);
+                Check(result.GeneratedTrees.Any(t => t.ToString().Contains("__DebugRegister")), "Registration emitted");
+            }
+            static void Bad(string member, string find = null, string replace = null) {
+                var code = "using RiseOn.Debug; static partial class Fixture { [DebugAction(\"A\")]" + member + " }";
+                if (find is "Availability=nameof(BadReady)") code = code.Replace("[DebugAction(\"A\")]", "[DebugAction(\"A\",Availability=nameof(BadReady))]").Replace(" }", replace + " }");
+                else if (find != null) code = code.Replace(find, replace);
+                Check(Run("Consumer", code, new[] { "UNITY_EDITOR" }).Diagnostics.Any(d => d.Id is "DBG001"), "Invalid declaration rejected");
+            }
         }
     }
+
     private static GeneratorDriverRunResult Run(string name, string code, string[] symbols, params AdditionalText[] inputs) {
         var parse = new CSharpParseOptions(LanguageVersion.CSharp9, preprocessorSymbols: symbols);
         var refs = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")).Split(Path.PathSeparator).Select(p => MetadataReference.CreateFromFile(p));

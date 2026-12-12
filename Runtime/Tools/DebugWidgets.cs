@@ -115,12 +115,14 @@ namespace RiseOn.Debug {
             if (typeof(T) == typeof(float)) return min.HasValue ? Bind(new Slider(label, min.Value, max.Value), value, changed) : Bind(new FloatField(label), value, changed);
             if (typeof(T) == typeof(string)) return Bind(new TextField(label), value, changed);
             throw new InvalidOperationException("Unsupported Debug field: " + label);
+
+            static VisualElement Bind<TItem, TValue>(BaseField<TValue> field, TItem value, Action<TItem> changed) {
+                field.SetValueWithoutNotify((TValue)(object)value);
+                field.RegisterValueChangedCallback(e => changed((TItem)(object)e.newValue));
+                return field;
+            }
         }
-        private static VisualElement Bind<T, TValue>(BaseField<TValue> field, T value, Action<T> changed) {
-            field.SetValueWithoutNotify((TValue)(object)value);
-            field.RegisterValueChangedCallback(e => changed((T)(object)e.newValue));
-            return field;
-        }
+
         private static IReadOnlyList<DebugChoice<T>> ReadChoices<T>(Func<IReadOnlyList<DebugChoice<T>>> provider, string label) {
             var values = provider() ?? throw new InvalidOperationException("Choices provider returned null: " + label);
             var labels = values.Select(c => c.Label).ToArray();

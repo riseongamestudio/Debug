@@ -185,12 +185,17 @@ namespace RiseOn.Debug.Generator {
                 s.AppendLine("default: throw new global::System.ArgumentOutOfRangeException(nameof(key), key, \"Debug flag was removed. Repair the component in Project Settings > RiseOn > Debug.\");\n} } } }");
                 context.AddSource("Debug.Contract.g.cs", SourceText.From(s.ToString(), Encoding.UTF8));
             }
+
+            static bool Supported(ITypeSymbol type) { return type.TypeKind is TypeKind.Enum || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Int32 or SpecialType.System_Single or SpecialType.System_String; }
+
+            static bool IsAttribute(AttributeData attribute, INamedTypeSymbol type) { return attribute?.AttributeClass != null && SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, type); }
+
+            static string Named(AttributeData attribute, string name) { return attribute.NamedArguments.FirstOrDefault(a => a.Key == name).Value.Value as string; }
         }
-        private static bool Supported(ITypeSymbol type) { return type.TypeKind is TypeKind.Enum || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Int32 or SpecialType.System_Single or SpecialType.System_String; }
+
         private static string Full(ITypeSymbol type) { return type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat); }
         private static string Escape(string name) { return SyntaxFacts.GetKeywordKind(name) is not SyntaxKind.None ? "@" + name : name; }
-        private static bool IsAttribute(AttributeData attribute, INamedTypeSymbol type) { return attribute?.AttributeClass != null && SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, type); }
-        private static string Named(AttributeData attribute, string name) { return attribute.NamedArguments.FirstOrDefault(a => a.Key == name).Value.Value as string; }
+
         private static string Quote(string value) { return value == null ? "null" : SymbolDisplay.FormatLiteral(value, true); }
     }
 }
