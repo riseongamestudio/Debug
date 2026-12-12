@@ -22,7 +22,7 @@ Build type selection, compile-time flags, and typed developer tools for Unity. P
 
 <!-- riseon:self-install -->
 ```json
-{"dependencies":{"com.riseon.debug":"3.0.3"}}
+{"dependencies":{"com.riseon.debug":"3.1.0"}}
 ```
 <!-- /riseon:self-install -->
 
@@ -48,3 +48,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 ## License
 
 MIT. See [LICENSE.md](LICENSE.md).
+
+## Editor build request
+
+Build validators read `DebugBuild.CurrentType` from `RiseOn.Debug.Editor`. It reports the active BuildPlayer request and defaults to Final when no request is active. The read is not a persistent setting and does not use the Play Mode selection or Development flag.

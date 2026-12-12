@@ -4,6 +4,10 @@ Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-12
+
+- Added the read-only Editor `DebugBuild.CurrentType` property for the active request, defaulting to Final outside a request. It does not change Player build types or introduce persistent overrides.
+
 ## [3.0.3] - 2026-12-11
 
 - Generators registering debug actions and options no longer automatically insert the assembly attribute linker, avoiding duplicates when multiple RiseOn generators run in the same assembly.

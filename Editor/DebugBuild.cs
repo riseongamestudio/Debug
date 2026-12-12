@@ -18,6 +18,8 @@ namespace RiseOn.Debug.Editor {
             internal bool injected;
         }
         internal static Request activeRequest;
+        /// <summary>The current BuildPlayer request; builds outside the adapter are Final.</summary>
+        public static DebugBuildType CurrentType => activeRequest?.type ?? DebugBuildType.Final;
         internal static readonly string[] reservedSymbols = { "DEBUG_BUILD_TESTER", "DEBUG_BUILD_MARKETING", "DEBUG_TOOLS", "DEBUG_REQUEST_ADAPTER" };
         public static DebugBuildType ParseArguments(string[] arguments) {
             if (arguments == null) throw new ArgumentNullException(nameof(arguments));
