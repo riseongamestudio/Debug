@@ -101,7 +101,7 @@ namespace RiseOn.Debug.Tests {
                 Assert.That(package, Is.Not.Null);
                 var expected = package.displayName.StartsWith("RiseOn ", StringComparison.Ordinal) ? package.displayName.Substring(7) : package.displayName;
                 DebugCatalog.RegisterGenerated(key, "Reset progress", owner.GetName().Name, "Action", _ => new Button(), null, null, null);
-                Assert.That(DebugCatalog.Elements.Single(e => e.Key == key).Category, Is.EqualTo(expected));
+                Assert.That(DebugCatalog.Elements.Single(e => e.Key is key).Category, Is.EqualTo(expected));
             } finally { if (previous == null) entries.Remove(key); else entries[key] = previous; }
         }
         [Test] public void AppliedCategoriesRoundTripForUnplacedPlayerDeclarations() {

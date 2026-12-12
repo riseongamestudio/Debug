@@ -92,7 +92,7 @@ namespace RiseOn.Debug.Editor {
             }
         }
         internal static bool IsApplied(DebugProjectSettings settings) {
-            if (settings == null || settings.tools.layout.appliedVersion != DebugApply.Version || !File.Exists(SharedInput)) return false;
+            if (settings == null || settings.tools.layout.appliedVersion is not DebugApply.Version || !File.Exists(SharedInput)) return false;
             if (DebugCatalog.Elements.Any(e => !settings.tools.layout.bindings.Any(b => b.key == e.Key && b.category == e.Category))) return false;
             try { return File.ReadAllText(SharedInput).Replace("\r\n", "\n") == BuildInput(settings); }
             catch (InvalidOperationException) { return false; }

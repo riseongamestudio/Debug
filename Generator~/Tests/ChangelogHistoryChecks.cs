@@ -20,8 +20,8 @@ internal static class ChangelogHistoryChecks {
 
     internal static void Run(string root) {
         Check(root, Console.Out);
-        Require(HistoryBaseline("v3.0.2") == "108fbff11e492eccc94f3e29952ba9933425f81d", "The approved English migration baseline must remain immutable.");
-        Require(HistoryBaseline("v3.0.3") == "v3.0.3" && HistoryBaseline("v1.0.0") == "v1.0.0", "The translation exception must not affect other releases.");
+        Require(HistoryBaseline("v3.0.2") is "108fbff11e492eccc94f3e29952ba9933425f81d", "The approved English migration baseline must remain immutable.");
+        Require(HistoryBaseline("v3.0.3") is "v3.0.3" && HistoryBaseline("v1.0.0") is "v1.0.0", "The translation exception must not affect other releases.");
         Fixtures();
 
         static void Fixtures() {
