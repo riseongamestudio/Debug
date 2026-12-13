@@ -2,6 +2,8 @@
 
 Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
 ## [3.2.1] - 2026-12-14
 
 - Improve statistics readability over bright or busy game backgrounds with a subtle transparent surface, white text, a dark outline and a small shadow in both light and dark themes.
