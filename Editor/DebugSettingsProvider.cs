@@ -122,7 +122,7 @@ namespace RiseOn.Debug.Editor {
                         }
                         var renames = DebugCompiler.Renames(settings);
                         if (renames.Count > 0) {
-                            HelpBoxUtils.Draw("Preview renames before Apply. Refactor writes only reviewed callers.", MessageType.Info);
+                            HelpBoxUtils.Draw("Preview renames before selecting " + DebugApply.Label + ". Refactor edits only the callers you reviewed.", MessageType.Info);
                             if (GUILayout.Button("Preview renames")) Run(() => {
                                 flagPlan = CodeRename.Preview(typeof(DebugFlags), renames);
                                 keyPlan = CodeRename.Preview(typeof(DebugFlagKey), renames);
