@@ -13,6 +13,27 @@ using MouseButton = UnityEngine.InputSystem.LowLevel.MouseButton;
 
 namespace RiseOn.Debug.Tests {
     public class DebugPlayTests {
+        [Test] public void OnlyMarketingWithoutToolsHidesBeforePanelAttachment() {
+            foreach (var type in new[] { DebugBuildType.Final, DebugBuildType.Tester, DebugBuildType.Marketing }) {
+                for (var mask = 0; mask < 8; ++mask) {
+                    var surface = new VisualElement { pickingMode = PickingMode.Ignore };
+                    var expected = type == DebugBuildType.Marketing && mask == 0;
+                    var clean = DebugHost.BeginCleanPresentation(surface, type, (mask & 4) != 0, (mask & 2) != 0, (mask & 1) != 0);
+                    Assert.That(clean, Is.EqualTo(expected), type + " / " + mask);
+                    Assert.That(surface.panel, Is.Null);
+                    Assert.That(surface.enabledSelf, Is.EqualTo(!expected));
+                    Assert.That(surface.pickingMode, Is.EqualTo(PickingMode.Ignore));
+                    if (expected) {
+                        Assert.That(surface.style.display.value, Is.EqualTo(DisplayStyle.None));
+                        Assert.That(surface.style.opacity.value, Is.Zero);
+                    } else {
+                        Assert.That(surface.style.display.keyword, Is.EqualTo(StyleKeyword.Null));
+                        Assert.That(surface.style.opacity.keyword, Is.EqualTo(StyleKeyword.Null));
+                    }
+                }
+            }
+        }
+
         [UnityTest] public IEnumerator SelectionControlsHostAndEarlyCollector() {
             yield return null;
             var host = DebugToolsSdk.host;
@@ -23,7 +44,7 @@ namespace RiseOn.Debug.Tests {
             }
             Assert.That(host, Is.Not.Null); Assert.That(DebugLogs.Buffer, Is.Not.Null);
             Assert.That(host.IsOpen, Is.False);
-            Assert.That(host.StatsVisible, Is.EqualTo(DebugSdk.BuildType is DebugBuildType.Tester));
+            Assert.That(host.StatsVisible, Is.EqualTo(DebugSdk.BuildType is DebugBuildType.Tester && DebugSdk.IsEnabled(DebugFeature.Performance)));
             Assert.That(UnityEngine.Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
         }
 
@@ -98,6 +119,23 @@ namespace RiseOn.Debug.Tests {
                 for (var frame = 0; frame < 12; ++frame) { camera.Render(); yield return null; }
                 DebugToolsSdk.Close(); yield return new WaitForSecondsRealtime(.2f);
                 var root = DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement;
+                if (DebugSdk.BuildType == DebugBuildType.Marketing && !DebugSdk.IsEnabled(DebugFeature.Commands)
+                    && !DebugSdk.IsEnabled(DebugFeature.Console) && !DebugSdk.IsEnabled(DebugFeature.Performance)) {
+                    // Run this input case first in its own clean Marketing player session.
+                    var safe = root.Q("debug-safe");
+                    Assert.That(DebugToolsSdk.IsCapturing && DebugToolsSdk.CaptureReady, Is.True);
+                    Assert.That(safe.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                    Assert.That(safe.enabledInHierarchy, Is.False);
+                    Assert.That(safe.pickingMode, Is.EqualTo(PickingMode.Ignore));
+                    DebugToolsSdk.SetCaptureMode(true);
+                    for (var i = 0; i < 3; ++i) yield return Click(mouse, new Vector2(8, Screen.height - 8), camera);
+                    Assert.That(DebugToolsSdk.IsCapturing && DebugToolsSdk.CaptureReady, Is.True, "Gameplay taps must not expose startup controls.");
+                    Assert.That(DebugToolsSdk.IsOpen || DebugToolsSdk.StatsVisible, Is.False);
+                    DebugToolsSdk.SetCaptureMode(false);
+                    yield return new WaitForSecondsRealtime(.25f);
+                    Assert.That(safe.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                    Assert.That(safe.enabledInHierarchy, Is.True);
+                }
                 var center = root.Q("debug-bubble").worldBound.center;
                 var scale = root.resolvedStyle.width / Screen.width;
                 var position = new Vector2(center.x / scale, Screen.height - center.y / scale);

@@ -43,6 +43,8 @@ Tester pins an element to Pinned keeping the same cell and state according to th
 
  `DebugToolsSdk.Open/Close/IsOpen` , `SetCaptureMode/IsCapturing/CaptureReady` , `StatsVisible` , `StateChanged` , `ResetBubblePosition` are non-Final APIs. CaptureReady is only true after visuals leave and picking turns off. Game automatically gate polling/pause; The gesture does not consume the game's InputAction.
 
+Marketing starts in Capture when Commands, Console and Performance are all off. The overlay is hidden before it joins the panel. No gesture can reveal it during startup Capture. To restore tools deliberately, call `DebugToolsSdk.Open()` or `DebugToolsSdk.SetCaptureMode(false)` after the host is ready. Later manual Capture sessions use the ordinary restore gesture. This changes neither the build classification nor the compiled tool assemblies. Tester and Marketing with any feature enabled keep their normal startup behavior.
+
 Console in the menu has severity/search/collapse/details/clear/copy/export to persistentDataPath, with build info/dropped count. Finite collector, thread-safe; clear just clears the pack buffer. Export does not send to the network and does not automatically filter secrets. Stats HUD stands out from the menu; Recorder only runs when HUD appears, Dispose when off/Capture.
 
 [About README](../../README.md)

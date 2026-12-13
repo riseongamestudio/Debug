@@ -19,6 +19,7 @@ namespace RiseOn.Debug {
         private Vector2 bubblePosition, pressPosition, pointerStart;
         private int dragPointer = -1, tapCount;
         private bool dragged, tapPressed, keyboardVisible;
+        private bool startupCapture;
         private double lastTap;
         private Vector2 tapOrigin;
         private Rect lastSafe;
@@ -28,6 +29,16 @@ namespace RiseOn.Debug {
         internal bool IsCapturing => capturing;
         internal bool CaptureReady => captureReady;
         internal bool StatsVisible => statsVisible;
+
+        internal static bool BeginCleanPresentation(VisualElement surface, DebugBuildType type, bool commands, bool console, bool performance) {
+            if (type != DebugBuildType.Marketing || commands || console || performance) return false;
+            // Hide before attaching to the panel. There is no first-frame fade or input interception.
+            surface.style.display = DisplayStyle.None;
+            surface.style.opacity = 0;
+            surface.pickingMode = PickingMode.Ignore;
+            surface.SetEnabled(false);
+            return true;
+        }
 
         private void Awake() { if (config != null && config.panel != null) Initialize(config); }
         internal void Initialize(DebugToolsConfig settings) {
@@ -43,7 +54,11 @@ namespace RiseOn.Debug {
             var root = document.rootVisualElement; root.pickingMode = PickingMode.Ignore; root.styleSheets.Add(config.style);
             root.RegisterCallback<AttachToPanelEvent>(_ => RefreshTheme());
             RefreshTheme();
-            safe = new VisualElement { name = "debug-safe", pickingMode = PickingMode.Ignore }; safe.style.position = Position.Absolute; root.Add(safe);
+            safe = new VisualElement { name = "debug-safe", pickingMode = PickingMode.Ignore }; safe.style.position = Position.Absolute;
+            startupCapture = BeginCleanPresentation(safe, DebugSdk.BuildType, DebugSdk.IsEnabled(DebugFeature.Commands),
+                DebugSdk.IsEnabled(DebugFeature.Console), DebugSdk.IsEnabled(DebugFeature.Performance));
+            if (startupCapture) capturing = captureReady = true;
+            root.Add(safe);
             bubble = new Button(() => { if (!dragged) ShowMenu(!menuOpen); }) { name = "debug-bubble", tooltip = "Open Debug tools" };
             bubble.AddToClassList("debug-bubble"); safe.Add(bubble);
             var icon = new VisualElement { name = "debug-bubble-icon", pickingMode = PickingMode.Ignore };
@@ -166,6 +181,7 @@ namespace RiseOn.Debug {
         }
         internal void Capture(bool active) {
             if (capturing == active) return;
+            if (!active) startupCapture = false;
             capturing = active; captureReady = false;
             if (active) { DismissPopups(); beforeMenu = menuOpen; beforeStats = statsVisible; menuOpen = false; document.rootVisualElement.focusController?.focusedElement?.Blur(); SetStats(false); Release(safe); }
             else { statsVisible = beforeStats; SetStats(beforeStats); }
@@ -179,6 +195,8 @@ namespace RiseOn.Debug {
             if (Time.unscaledTime >= nextThemeCheck) { nextThemeCheck = Time.unscaledTime + .25f; RefreshTheme(); }
             if (lastSafe != Screen.safeArea || lastWidth != Screen.width || lastHeight != Screen.height || TouchScreenKeyboard.visible || keyboardVisible) RefreshGeometry();
             if (stats != null && stats.Sample(Time.unscaledDeltaTime, config.statsInterval, out var text)) { hud.text = text; RefreshGeometry(); }
+            // A clean Marketing launch can only be restored by an explicit SDK call.
+            if (startupCapture) return;
             if (Touchscreen.current != null) {
                 var touch = Touchscreen.current.primaryTouch;
                 Gesture(this, touch.press.wasPressedThisFrame, touch.press.wasReleasedThisFrame, touch.position.ReadValue());

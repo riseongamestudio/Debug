@@ -4,6 +4,10 @@ Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-13
+
+- Marketing builds with Commands, Console and Performance disabled start with the Debug interface hidden before the first frame. The restore gesture stays inactive until the game calls `DebugToolsSdk.Open()` or `DebugToolsSdk.SetCaptureMode(false)`. Tester and other Marketing profiles retain their existing behavior.
+
 ## [3.1.0] - 2026-12-12
 
 - Added the read-only Editor `DebugBuild.CurrentType` property for the active request, defaulting to Final outside a request. It does not change Player build types or introduce persistent overrides.
