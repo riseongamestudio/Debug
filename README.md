@@ -22,7 +22,7 @@ Build type selection, compile-time flags, and typed developer tools for Unity. P
 
 <!-- riseon:self-install -->
 ```json
-{"dependencies":{"com.riseon.debug":"3.1.1"}}
+{"dependencies":{"com.riseon.debug":"3.1.2"}}
 ```
 <!-- /riseon:self-install -->
 
@@ -38,6 +38,8 @@ For a clean Marketing recording, disable Commands, Console and Performance in th
 ## Quick start
 
 Install dependencies and Odin, create Debug settings, click **Apply flags and tools**, then declare keys and tool widgets from an assembly that references `RiseOn.Debug.Tools`.
+
+Package commands work without a reference from a scene or game script. The Editor uses Mono.Cecil to identify generated registration methods in the managed inputs for the current build. The linker preserves those methods in Tester and Marketing players. You can remove a temporary `AlwaysLinkAssembly` declaration added solely for Debug. Existing declarations remain compatible.
 
 ## Components
 

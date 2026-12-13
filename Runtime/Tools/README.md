@@ -1,6 +1,10 @@
 # Tools and declarations
 
-Dev contributes from private assemblies reference `RiseOn.Debug.Tools` , defineConstraints `ODIN_INSPECTOR` and `UNITY_EDITOR || DEBUG_TOOLS` . Runtime generator calls private member via helper in static partial class; No need for manual registration. Do not put cheat implementation in production assembly.
+Keep developer tools in a separate assembly that references `RiseOn.Debug.Tools`. Set its two define constraints to `ODIN_INSPECTOR` and `UNITY_EDITOR || DEBUG_TOOLS`. The generator calls private members through a static partial class. Keep tool code out of production assemblies.
+
+After adding or changing declarations, click **Apply flags and tools** and build through `DebugBuild.BuildPlayer`. The build keeps generated registration methods even if a scene has no reference to the package. You do not need to add an assembly attribute or reference a command class from gameplay. Rebuild the Player to pick up this change.
+
+To check a command on the device, select its configured tab or **Others** for an unplaced command, then search by label or category. Search filters the current view. Clear the filter and expand the matching group before diagnosing a missing command.
 
  ```csharp
 using System.Collections.Generic;
