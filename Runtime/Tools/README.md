@@ -4,9 +4,9 @@ Keep developer tools in a separate assembly that references `RiseOn.Debug.Tools`
 
 After adding or changing declarations, click **Apply flags and tools** and build through `DebugBuild.BuildPlayer`. The build keeps generated registration methods even if a scene has no reference to the package. You do not need to add an assembly attribute or reference a command class from gameplay. Rebuild the Player to pick up this change.
 
-To check a command on the device, select its configured tab or **Others** for an unplaced command, then search by label or category. Search filters the current view. Clear the filter and expand the matching group before diagnosing a missing command.
+To check a command on the device, select its configured tab or **Others** for an unplaced command, then search by label or category. Search filters tools without switching tabs. A pinned command appears in **Pinned**. Clear the filter, check the selected tab and expand the matching group before diagnosing a missing command.
 
- ```csharp
+```csharp
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using RiseOn.Debug;
@@ -31,24 +31,48 @@ internal static partial class Diagnostics {
     [DebugOption("Show status")] private static string Status => "Ready";
     [DebugElement("Show preview")] private static VisualElement Preview() { return new Label("Owner content"); }
 }
-``` 
+```
 
-Dev puts the caption starting with a verb, removes the pack/group name from the caption. Editor finds the package that owns the assembly via the PackageInfo.FindForAssembly API, removing the RiseOn prefix in displayName to group Others; The dev clicks Apply flags and tools to save the category for all elements that have not been placed in the layout; Player only reads categories that have applied flags and tools or categories explicitly on the attribute; The game code defaults to the Game group and can set a separate Category on the attribute. Source assembly and member key are still used for identity and tooltip.
+## Actions and options
 
-This is a fixture illustrating the declaration shape. The game replaces the command body with the actual outcome. Action supports void/DebugResult/Task/Task <DebugResult> , zero/one/more bool/int/float/string/enum parameters. Option supports those types; just getter to label.  `DebugParameter(Choices = nameof(Provider))` selects the value list for the parameter. Provider returns IReadOnlyList <DebugChoice<T> >, labels must be clear and unique. Does not support overloading, generic/instance/indexer/object graph. Range is Odin PropertyRange on property.
+Start each label with a verb. Leave the package name out of the label. **Apply flags and tools** records the category for each unplaced tool in **Others**. Unless you set `Category` explicitly, package tools use their package display name without the RiseOn prefix and game tools use **Game**. The assembly and member key identify the tool.
 
-Dev puts `Availability = nameof(Ready)` on attribute; static method without parameters returns `DebugResult` . Pack checks before getter and when clicked; Unavailable reason. Async keeps the stable member key throughout the session, even when availability rebuilds the view; exception/cancellation shows Failed; No timeout/retry or replay action on startup.
+- Actions can return `void`, `DebugResult`, `Task` or `Task<DebugResult>`. Use zero or more parameters of type `bool`, `int`, `float`, `string` or enum.
+- Options use the same value types. A read-only property displays a label. Use Odin’s `PropertyRange` for a numeric range.
+- Use `DebugParameter(Choices = nameof(Provider))` for a parameter with a list of values. Return an `IReadOnlyList<DebugChoice<T>>` with unique, descriptive labels.
+- Avoid overloaded methods, generic methods, instance members, indexers and object graphs.
 
-Custom factory returns VisualElement; owner unsubscribe/dispose when DetachFromPanelEvent. Menu hides all custom content when Capture; If availability is lost, detach the content so the owner can remove the reference scene. Preview EditMode does not call the owner's factory/getter/setter/action/provider; Real custom content is seen in Play.
+Set `Availability = nameof(Ready)` to check a tool before reading its value or running it. The callback must be a parameterless static method that returns a `DebugResult`. Give an explanation when a tool is unavailable. An asynchronous action keeps its member key while the view changes. Exceptions and cancellation show a failure. There is no automatic timeout, retry or replay at startup.
 
-Tester pins an element to Pinned keeping the same cell and state according to the member, without duplicating the callback. Custom content is detach/dispose and then call a new factory when Pin/Unpin; The owner holds the state that needs to be passed through remount outside of VisualElement. Form inputs and action keys are independent of the lifetime custom view. Switch the tab to fade unscaled, keep the content paneled and lock picking while leaving the old tab. Collapse, tabs, standardized bubble position in safe area and input form remember app/type/member/schema separately. Project layout only changes from settings. Changing the tab/group label does not change the ID; member rename creates orphan. Form remembers input, not command results.
+## Custom views and preferences
 
- `DebugPreference<T>` only contains bool/int/float/string/enum values. Declare static field with default in static partial class; generator bind key according to member/type/schema. Owner applies automatically when ready. Reset Debug preferences only deletes Debug keys; Do not read/delete save games. Menu/Capture does not save across sessions.
+A custom factory returns a `VisualElement`. Release subscriptions and other resources on `DetachFromPanelEvent`. Losing availability detaches the view. Pinning and unpinning recreate custom views, so keep any state you need outside the element. The Edit Mode preview does not call custom factories, accessors, actions or choice providers. Check custom content in Play Mode.
 
- `DebugToolsSdk.Open/Close/IsOpen` , `SetCaptureMode/IsCapturing/CaptureReady` , `StatsVisible` , `StateChanged` , `ResetBubblePosition` are non-Final APIs. CaptureReady is only true after visuals leave and picking turns off. Game automatically gate polling/pause; The gesture does not consume the game's InputAction.
+Pin a tool to reach it from **Pinned**. Debug keeps the form inputs and action identity across tab changes. Renaming a tab or group keeps its ID. Renaming a member can leave an orphaned placement. Reattach it in Project Settings. Device preferences never edit the project layout.
 
-Marketing starts in Capture when Commands, Console and Performance are all off. The overlay is hidden before it joins the panel. No gesture can reveal it during startup Capture. To restore tools deliberately, call `DebugToolsSdk.Open()` or `DebugToolsSdk.SetCaptureMode(false)` after the host is ready. Later manual Capture sessions use the ordinary restore gesture. This changes neither the build classification nor the compiled tool assemblies. Tester and Marketing with any feature enabled keep their normal startup behavior.
+Declare `DebugPreference<T>` as a static field with a default value inside a static partial class. Use the same scalar types as options. Debug scopes preferences to the app and build type, and uses member and schema identifiers for tool values. **Reset Debug preferences** clears only Debug keys. It leaves game saves intact. Menu visibility, capture mode and action results do not persist between sessions.
 
-Console in the menu has severity/search/collapse/details/clear/copy/export to persistentDataPath, with build info/dropped count. Finite collector, thread-safe; clear just clears the pack buffer. Export does not send to the network and does not automatically filter secrets. Stats HUD stands out from the menu; Recorder only runs when HUD appears, Dispose when off/Capture.
+## Debug overlay
 
-[About README](../../README.md)
+Open **Project Settings → RiseOn → Debug → Overlay**. Set **Bubble Anchor** and **Bubble Offset** independently of **Stats Anchor** and **Stats Offset**. Choose **Apply flags and tools** to save the settings.
+
+| Element | New project anchor | Offset in UI units |
+| --- | --- | --- |
+| Debug button | Middle Left | (6, 0) |
+| Statistics | Top Right | (4, 4) |
+
+Offsets are measured from the selected safe-area edges. A centered axis remains centered. Updating the package preserves existing settings.
+
+Tap the bug to open tools. Select **×** to close the menu. The rounded 34 × 34 button accepts touches inside its outline. Drag it to move it and release to save the relative position for the next session. Cancelling a drag restores the previous position. **Info → Reset bubble position** restores the project anchor.
+
+When Performance is enabled, use **Info → Stats HUD** to show or hide statistics. Touches pass through to the game. FPS uses unscaled time. Memory reports Unity’s used memory in MiB. It shows **N/A** until a valid reading arrives. For process RSS, use a platform profiler.
+
+## Capture and console
+
+In non-Final builds, use `DebugToolsSdk.Open()`, `Close()`, `IsOpen`, `SetCaptureMode(bool capturing)`, `IsCapturing`, `CaptureReady`, `StatsVisible`, `StateChanged` and `ResetBubblePosition()`. Wait for `CaptureReady` before capturing. Gate gameplay input or pause in game code as needed. The restore gesture does not consume Input Actions.
+
+Marketing starts in Capture when Commands, Console and Performance are all off. The overlay is hidden before it joins the panel. No gesture can reveal it during startup Capture. To restore tools deliberately, call `DebugToolsSdk.Open()` or `DebugToolsSdk.SetCaptureMode(false)` after the host is ready. After starting Capture from **Info**, tap three times in the top-left 80 × 80 UI units to restore the tools. By default, leave at most 0.75 seconds between taps. Adjust these gesture settings in **Overlay**. This changes neither the build classification nor the compiled tool assemblies. Tester and Marketing with any feature enabled keep their normal startup behavior.
+
+The console can filter by severity, search, collapse repeats, inspect details, clear the buffer, copy details and export logs to `Application.persistentDataPath`. Export includes build information and dropped-message counts. It stays on the device. Review exported logs for sensitive information before sharing them. Clearing the console affects only the bounded Debug buffer.
+
+[Package overview](../../README.md)

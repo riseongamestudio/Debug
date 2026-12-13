@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
+using RiseOn.Utils.Editor.SearchWindow;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.Build.Profile;
@@ -102,31 +103,32 @@ namespace RiseOn.Debug.Editor {
         static DebugBuildHandler() { BuildPlayerWindow.RegisterBuildPlayerHandler(DebugBuildWindow.ShowRequest); }
     }
 
-    internal sealed class DebugBuildWindow : EditorWindow {
-        private BuildPlayerOptions options;
-        private static DebugBuildWindow pending;
+    internal static class DebugBuildWindow {
+        private static ChoiceSearchWindow pending;
         internal static void ShowRequest(BuildPlayerOptions options) {
             if (pending != null) { pending.Focus(); return; }
-            pending = CreateInstance<DebugBuildWindow>(); pending.options = options;
-            pending.titleContent = new GUIContent("Build type"); pending.minSize = new(380, 180); pending.maxSize = new(640, 240); pending.ShowUtility();
+            var action = (options.options & BuildOptions.AutoRunPlayer) is not 0 ? "Build And Run" : "Build";
+            var disclosure = "Target: " + options.target + "\nOutput: " + options.locationPathName + "\nChoose the type for this request. No selection is remembered.";
+            // Keep the full destination on hover without interpreting its folders as choice submenus.
+            var output = (options.locationPathName ?? "").Replace('\\', '/').TrimEnd('/');
+            var name = output.Substring(output.LastIndexOf('/') + 1).Replace('\r', ' ').Replace('\n', ' ');
+            var choices = new List<SearchChoice<int>> {
+                new(options.target.ToString(), -1, "this build only", tooltip: disclosure),
+                new(string.IsNullOrWhiteSpace(name) ? "Output not specified" : name, -1, "output", tooltip: disclosure)
+            };
+            var types = new[] { DebugBuildType.Final, DebugBuildType.Tester, DebugBuildType.Marketing };
+            for (var i = 0; i < types.Length; ++i) choices.Add(new SearchChoice<int>(types[i].ToString(), i, tooltip: disclosure));
+            choices.Add(new SearchChoice<int>("Cancel", -1));
+            pending = ChoiceSearchWindow.Open(new Rect(0, 0, 1, 1), action + " type", choices, picked => {
+                pending = null;
+                if (picked < 0) return;
+                var type = types[picked]; var request = options;
+                EditorApplication.delayCall += () => {
+                    try { DebugBuild.BuildPlayer(request, type); }
+                    catch (Exception error) { UnityEngine.Debug.LogException(error); }
+                };
+            }, onCanceled: () => pending = null, mode: SearchWindowMode.Window, search: false);
+            DebugSettingsActions.Center(pending);
         }
-        private void OnGUI() {
-            EditorGUILayout.LabelField((options.options & BuildOptions.AutoRunPlayer) is not 0 ? "Build And Run" : "Build", EditorStyles.boldLabel);
-            EditorGUILayout.LabelField("Target", options.target.ToString());
-            EditorGUILayout.LabelField("Output", options.locationPathName);
-            EditorGUILayout.HelpBox("Choose the type for this request. No selection is remembered.", MessageType.Info);
-            using (new EditorGUILayout.HorizontalScope()) {
-                foreach (var type in new[] { DebugBuildType.Final, DebugBuildType.Tester, DebugBuildType.Marketing }) {
-                    if (!GUILayout.Button(type.ToString())) continue;
-                    var request = options; Close();
-                    EditorApplication.delayCall += () => {
-                        try { DebugBuild.BuildPlayer(request, type); }
-                        catch (Exception error) { UnityEngine.Debug.LogException(error); }
-                    };
-                }
-            }
-            if (GUILayout.Button("Cancel")) Close();
-        }
-        private void OnDestroy() { if (pending == this) pending = null; }
     }
 }

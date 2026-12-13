@@ -45,10 +45,10 @@ namespace RiseOn.Debug {
     [Serializable] internal sealed class DebugToolsConfig {
         public DebugLayout layout = new();
         public int sortingOrder = 25000;
-        public DebugAnchor bubbleAnchor = DebugAnchor.TopRight;
-        public DebugAnchor statsAnchor = DebugAnchor.TopLeft;
-        public Vector2 bubbleOffset = new(16, 16);
-        public Vector2 statsOffset = new(16, 16);
+        public DebugAnchor bubbleAnchor = DebugAnchor.MiddleLeft;
+        public DebugAnchor statsAnchor = DebugAnchor.TopRight;
+        public Vector2 bubbleOffset = new(6, 0);
+        public Vector2 statsOffset = new(4, 4);
         public int logEntries = 500;
         public int logTextBytes = 1024 * 1024;
         public int logEntryBytes = 8192;

@@ -22,7 +22,7 @@ Build type selection, compile-time flags, and typed developer tools for Unity. P
 
 <!-- riseon:self-install -->
 ```json
-{"dependencies":{"com.riseon.debug":"3.1.2"}}
+{"dependencies":{"com.riseon.debug":"3.2.0"}}
 ```
 <!-- /riseon:self-install -->
 
@@ -34,6 +34,8 @@ Local: `"com.riseon.debug": "file:D:/path/to/Debug"`.
 `Final`, `Tester`, and `Marketing` are fixed build semantics. `DebugSdk.BuildType`, `DebugSdk.IsEnabled(...)`, and generated `DebugFlags` are available before gameplay initialization. Settings and menu declarations are applied explicitly and remain deterministic across build targets.
 
 For a clean Marketing recording, disable Commands, Console and Performance in the Marketing profile and click **Apply flags and tools**. The overlay stays hidden from the first frame until an explicit request to restore it. Tester keeps its own settings. See [capture controls](Runtime/Tools/README.md).
+
+Drag the bug button away from game controls. To move it back, open **Info** and select **Reset bubble position**. Set the starting position for your project in **Project Settings → RiseOn → Debug → Overlay**, then choose **Apply flags and tools**. See [button and statistics placement](Runtime/Tools/README.md#debug-overlay).
 
 ## Quick start
 

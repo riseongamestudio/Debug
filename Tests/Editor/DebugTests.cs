@@ -104,6 +104,15 @@ namespace RiseOn.Debug.Tests {
             var layout = new DebugLayout { tabs = new() { new DebugTab { id = "same", groups = new() { new DebugGroup { id = "same", rows = new() { new DebugRow { elements = new() { "a", "a" } } } } } } } };
             Assert.That(layout.Validate().Length, Is.EqualTo(2));
         }
+        [Test] public void DefaultOverlayKeepsTheGameCenterClear() {
+            var config = new DebugToolsConfig();
+            Assert.That(config.bubbleAnchor, Is.EqualTo(DebugAnchor.MiddleLeft));
+            Assert.That(config.statsAnchor, Is.EqualTo(DebugAnchor.TopRight));
+            var area = new Vector2(360, 720);
+            var size = Vector2.one * DebugHost.BubbleSize;
+            Assert.That(DebugHost.Anchor(config.bubbleAnchor, area, size, config.bubbleOffset), Is.EqualTo(new Vector2(6, 343)));
+            Assert.That(DebugHost.Anchor(config.statsAnchor, area, new(110, 30), config.statsOffset), Is.EqualTo(new Vector2(246, 4)));
+        }
         [Test] public void NineAnchorsAreDistinctAndCenteredCorrectly() {
             var positions = Enumerable.Range(0,9).Select(i => DebugHost.Anchor((DebugAnchor)i, new(360,720), new(48,48), new(16,16))).ToArray();
             Assert.That(positions.Distinct().Count(), Is.EqualTo(9)); Assert.That(positions[4], Is.EqualTo(new Vector2(156,336))); Assert.That(positions[2], Is.EqualTo(new Vector2(296,16)));

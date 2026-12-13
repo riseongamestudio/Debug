@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine.UIElements;
@@ -14,17 +15,47 @@ namespace RiseOn.Debug {
 
     // Generated calls are public because contributions compile in their owner's assembly.
     public static class DebugWidgets {
+        internal sealed class Status : VisualElement {
+            private readonly Label summary = new();
+            private readonly Foldout disclosure = new() { text = "Details", value = false };
+            private readonly TextField detail = new() { multiline = true, isReadOnly = true };
+            internal Status() {
+                AddToClassList("debug-status"); summary.AddToClassList("debug-status-summary");
+                disclosure.AddToClassList("debug-status-disclosure"); detail.AddToClassList("debug-detail");
+                detail.verticalScrollerVisibility = ScrollerVisibility.Auto;
+                Add(summary); disclosure.Add(detail); Add(disclosure); Set(null);
+            }
+            internal void Set(string message, bool failed = false, string details = null) {
+                message ??= "";
+                var newline = message.IndexOf('\n');
+                var firstLine = (newline < 0 ? message : message.Substring(0, newline)).TrimEnd('\r');
+                var shortened = firstLine;
+                if (firstLine.Length > 160) {
+                    var boundaries = StringInfo.ParseCombiningCharacters(firstLine);
+                    var boundary = Array.FindLastIndex(boundaries, index => index <= 157);
+                    // Older runtimes can expose joiners as separate text elements.
+                    while (boundary > 0 && (firstLine[boundaries[boundary] - 1] is '\u200d' || firstLine[boundaries[boundary]] is '\u200d')) --boundary;
+                    shortened = firstLine.Substring(0, boundaries[boundary]) + "...";
+                }
+                details ??= shortened != message ? message : "";
+                summary.text = shortened;
+                if (detail.value != details) detail.SetValueWithoutNotify(details);
+                disclosure.style.display = string.IsNullOrEmpty(details) ? DisplayStyle.None : DisplayStyle.Flex;
+                style.display = string.IsNullOrEmpty(message) && string.IsNullOrEmpty(details) ? DisplayStyle.None : DisplayStyle.Flex;
+                EnableInClassList("debug-status-error", failed);
+            }
+        }
         public static DebugInput<T> Input<T>(string label, string member, Func<IReadOnlyList<DebugChoice<T>>> choices, bool preview) {
             var key = DebugPrefs.Key("form:" + member);
             var value = preview ? default : DebugPrefs.Read(key, default(T));
             var element = Field(label, value, next => { value = next; if (!preview) DebugPrefs.Write(key, next); }, choices, null, null, preview);
             element.SetEnabled(!preview);
-            var root = new VisualElement(); root.Add(element);
+            var root = new VisualElement(); root.AddToClassList("debug-widget"); root.Add(element);
             if (!preview && choices != null) {
-                var status = new Label(); root.Add(status);
+                var status = new Status(); root.Add(status);
                 root.schedule.Execute(() => {
-                    try { SetValue(element, value, choices); element.SetEnabled(true); status.text = ""; }
-                    catch (Exception error) { element.SetEnabled(false); status.text = label + ": " + error; }
+                    try { SetValue(element, value, choices); element.SetEnabled(true); status.Set(null); }
+                    catch (Exception error) { element.SetEnabled(false); status.Set(label + ": " + error.Message, true, error.ToString()); }
                 }).Every(250);
             }
             return new(root, () => {
@@ -33,15 +64,15 @@ namespace RiseOn.Debug {
             });
         }
         public static VisualElement Option<T>(string label, Func<T> getter, Action<T> setter, Func<DebugResult> availability, Func<IReadOnlyList<DebugChoice<T>>> choices, float? min, float? max, bool preview) {
-            var root = new VisualElement();
-            var status = new Label();
+            var root = new VisualElement(); root.AddToClassList("debug-widget");
+            var status = new Status();
             VisualElement control = null;
             var updating = false;
-            if (preview) { root.Add(setter == null ? new Label(label + ": (Play value)") : Field(label, default(T), _ => { }, choices, min, max, true)); root.SetEnabled(false); return root; }
+            if (preview) { var placeholder = setter == null ? new Label(label + ": (Play value)") : Field(label, default(T), _ => { }, choices, min, max, true); if (setter == null) placeholder.AddToClassList("debug-value"); root.Add(placeholder); root.SetEnabled(false); return root; }
             void Refresh() {
                 try {
                     var ready = availability?.Invoke() ?? DebugResult.Success();
-                    status.text = ready.Outcome is DebugOutcome.Succeeded ? "" : ready.Message;
+                    status.Set(ready.Outcome is DebugOutcome.Succeeded ? null : ready.Message);
                     if (ready.Outcome is not DebugOutcome.Succeeded) { control?.SetEnabled(false); return; }
                     updating = true;
                     var value = getter();
@@ -50,36 +81,43 @@ namespace RiseOn.Debug {
                             if (updating) return;
                             try {
                                 var now = availability?.Invoke() ?? DebugResult.Success();
-                                if (now.Outcome is not DebugOutcome.Succeeded) { status.text = now.Message; return; }
-                                setter(next); status.text = "";
-                            } catch (Exception error) { status.text = error.ToString(); }
+                                if (now.Outcome is not DebugOutcome.Succeeded) { status.Set(now.Message); return; }
+                                setter(next); status.Set(null);
+                            } catch (Exception error) { status.Set(error.Message, true, error.ToString()); }
                         }, choices, min, max);
+                        if (setter == null) control.AddToClassList("debug-value");
                         root.Insert(0, control);
                     } else if (setter == null) ((Label)control).text = label + ": " + value;
                     else SetValue(control, value, choices);
                     control.SetEnabled(true);
-                } catch (Exception error) { status.text = error.ToString(); control?.SetEnabled(false); }
+                } catch (Exception error) { status.Set(error.Message, true, error.ToString()); control?.SetEnabled(false); }
                 finally { updating = false; }
             }
             root.Add(status); Refresh(); root.schedule.Execute(Refresh).Every(250);
             return root;
         }
         public static VisualElement Action(string label, string member, Func<Task<DebugResult>> action, Func<DebugResult> availability, string confirmation, bool preview) {
-            var root = new VisualElement(); var result = new Label();
+            var root = new VisualElement(); root.AddToClassList("debug-widget"); var result = new Status();
             var execution = preview ? new DebugExecution() : DebugExecution.For(member);
             var confirm = new VisualElement();
+            confirm.AddToClassList("debug-confirmation");
             confirm.style.display = DisplayStyle.None;
-            var button = new Button { text = label };
+            var button = new Button { text = label }; button.AddToClassList("debug-action");
             async void Execute() {
                 confirm.style.display = DisplayStyle.None; button.SetEnabled(false);
+                result.Set("Running...");
                 var outcome = await execution.Run(action, availability);
-                result.text = outcome.Outcome + ": " + outcome.Message;
+                result.Set(outcome.Outcome + ": " + outcome.Message, outcome.Outcome is DebugOutcome.Failed);
                 if (root.panel != null) button.SetEnabled(!execution.Running);
             }
-            confirm.Add(new Label(confirmation));
-            confirm.Add(new Button(Execute) { text = "Confirm" });
-            confirm.Add(new Button(() => confirm.style.display = DisplayStyle.None) { text = "Cancel" });
-            button.clicked += () => { if (string.IsNullOrWhiteSpace(confirmation)) Execute(); else confirm.style.display = DisplayStyle.Flex; };
+            var prompt = new Label(confirmation); prompt.AddToClassList("debug-confirmation-text"); confirm.Add(prompt);
+            var choices = new VisualElement(); choices.AddToClassList("debug-actions"); confirm.Add(choices);
+            choices.Add(DebugIcon.Create("debug-confirm:" + member, DebugIcon.Mark.Check, "Confirm " + label, Execute, "Confirm"));
+            var cancel = DebugIcon.Create("debug-cancel:" + member, DebugIcon.Mark.Close, "Cancel " + label, () => {
+                confirm.style.display = DisplayStyle.None; button.Focus();
+            }, "Cancel");
+            cancel.AddToClassList("debug-quiet"); choices.Add(cancel);
+            button.clicked += () => { if (string.IsNullOrWhiteSpace(confirmation)) Execute(); else { confirm.style.display = DisplayStyle.Flex; cancel.Focus(); } };
             root.Add(button); root.Add(confirm); root.Add(result);
             if (preview) root.SetEnabled(false);
             else {
@@ -88,23 +126,26 @@ namespace RiseOn.Debug {
             }
             return root;
 
-            static void Refresh(Button button, DebugExecution execution, Func<DebugResult> availability, Label result) {
+            static void Refresh(Button button, DebugExecution execution, Func<DebugResult> availability, Status result) {
                 try {
                     var ready = availability?.Invoke() ?? DebugResult.Success();
                     button.SetEnabled(!execution.Running && ready.Outcome is DebugOutcome.Succeeded);
-                    if (ready.Outcome is not DebugOutcome.Succeeded) result.text = ready.Message;
-                    else if (execution.Result is DebugResult outcome) result.text = outcome.Outcome + ": " + outcome.Message;
-                } catch (Exception error) { button.SetEnabled(false); result.text = error.ToString(); }
+                    if (execution.Running) result.Set("Running...");
+                    else if (ready.Outcome is not DebugOutcome.Succeeded) result.Set(ready.Message);
+                    else if (execution.Result is DebugResult outcome) result.Set(outcome.Outcome + ": " + outcome.Message, outcome.Outcome is DebugOutcome.Failed);
+                } catch (Exception error) { button.SetEnabled(false); result.Set(error.Message, true, error.ToString()); }
             }
         }
         private static VisualElement Field<T>(string label, T value, Action<T> changed, Func<IReadOnlyList<DebugChoice<T>>> choices, float? min, float? max, bool preview = false) {
             if (choices != null) {
-                if (preview) return new PopupField<string>(label, new List<string> { "Play choices" }, 0);
+                if (preview) { var placeholder = new PopupField<string>(label, new List<string> { "Play choices" }, 0); placeholder.AddToClassList("debug-field"); placeholder.AddToClassList("debug-field-stacked"); return placeholder; }
                 var values = ReadChoices(choices, label);
                 var labels = values.Select(c => c.Label).ToList();
                 var index = -1;
                 for (var i = 0; i < values.Count; ++i) if (EqualityComparer<T>.Default.Equals(value, values[i].Value)) index = i;
                 var field = new PopupField<string>(label, labels, index);
+                field.AddToClassList("debug-field");
+                field.AddToClassList("debug-field-stacked");
                 if (index < 0) field.SetValueWithoutNotify("Unavailable value: " + value);
                 field.userData = values;
                 field.RegisterValueChangedCallback(e => { var next = field.index; var current = (IReadOnlyList<DebugChoice<T>>)field.userData; if (next >= 0 && next < current.Count) changed(current[next].Value); });
@@ -118,6 +159,8 @@ namespace RiseOn.Debug {
 
             static VisualElement Bind<TItem, TValue>(BaseField<TValue> field, TItem value, Action<TItem> changed) {
                 field.SetValueWithoutNotify((TValue)(object)value);
+                field.AddToClassList("debug-field");
+                if (field is not Toggle) field.AddToClassList("debug-field-stacked");
                 field.RegisterValueChangedCallback(e => changed((TItem)(object)e.newValue));
                 return field;
             }

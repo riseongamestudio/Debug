@@ -1,8 +1,17 @@
 # Change history
 
-Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) and [Semantic Versioning](https://semver.org/lang/vi/).
+Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [3.2.0] - 2026-12-14
+
+- Drag the Debug button with touch or mouse. A fast release commits the final position. Cancelling a drag restores the previous position.
+- New configurations place the button at the middle left and statistics at the top right of the safe area. Existing projects keep their configured anchors and offsets.
+- The compact statistics display shows FPS and memory. Touches pass through it to the game.
+- The menu uses vector icons for closing, pinning, navigation and console actions. The active tab stays visible on narrow screens.
+- Project Settings groups validation issues and previews the layout. Apply and Discard check for changes to the settings object while a choice is pending.
+- Build and Build And Run share a build type picker. Each selection applies to one request.
 
 ## [3.1.2] - 2026-12-13
 

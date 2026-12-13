@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using RiseOn.Debug.Editor;
@@ -61,6 +62,86 @@ namespace RiseOn.Debug.Tests {
                 Assert.That(DebugSettingsProvider.RemoveLayout(settings, tab, (_, _) => throw new Exception("Empty tab should not prompt")), Is.True);
                 Assert.That(settings.tools.layout.tabs, Is.Empty);
             } finally { Undo.ClearUndo(settings); UnityEngine.Object.DestroyImmediate(settings); }
+        }
+
+        [Test] public void CancelAndDismissDoNotResolveEitherMutation() {
+            var calls = 0;
+            DebugSettingsActions.Resolve(0, () => ++calls, () => ++calls);
+            DebugSettingsActions.Resolve(-1, () => ++calls, () => ++calls);
+            Assert.That(calls, Is.Zero);
+        }
+
+        [Test] public void DeferredChoiceKeepsItsOwnerAfterPageDeactivationAndRunsOnce() {
+            var settings = ScriptableObject.CreateInstance<DebugProjectSettings>();
+            try {
+                var calls = 0;
+                var accepted = DebugSettingsActions.Guard(settings, () => ++calls, () => settings);
+                // No page/tree/window is required to retain this reviewed mutation.
+                accepted(); accepted();
+                Assert.That(calls, Is.EqualTo(1));
+            } finally { UnityEngine.Object.DestroyImmediate(settings); }
+        }
+
+        [Test] public void ReopeningSameOwnerKeepsCanceledEditsAsTheNewDiscardBaseline() {
+            Assert.That(File.Exists(DebugCompiler.Snapshot), Is.False, "Run this case in a fresh disposable fixture before Apply creates its snapshot; never move or delete an existing snapshot.");
+            var settings = ScriptableObject.CreateInstance<DebugProjectSettings>();
+            settings.flags.Add(new DebugFlag { id = 1, key = "A" });
+            try {
+                var firstVisit = DebugSettingsProvider.BeginVisit(settings);
+                settings.flags[0].key = "B";
+                var canceledDiscard = DebugSettingsActions.Guard(settings, () => DebugCompiler.Discard(settings, firstVisit), () => settings);
+                DebugSettingsActions.Resolve(0, canceledDiscard);
+                Assert.That(settings.flags[0].key, Is.EqualTo("B"), "Cancel must retain this visit's edits.");
+                var retained = EditorJsonUtility.ToJson(settings);
+                var secondVisit = DebugSettingsProvider.BeginVisit(settings);
+                Assert.That(DebugCompiler.Changed(settings, secondVisit), Is.False, "An untouched reopened visit must not inherit the prior visit's change detection.");
+                settings.flags[0].key = "C";
+                Assert.That(DebugCompiler.Changed(settings, secondVisit), Is.True);
+                var pendingDiscard = DebugSettingsActions.Guard(settings, () => DebugCompiler.Discard(settings, secondVisit), () => settings);
+                DebugSettingsProvider.BeginVisit(settings);
+                DebugSettingsActions.Resolve(1, pendingDiscard);
+                Assert.That(EditorJsonUtility.ToJson(settings), Is.EqualTo(retained), "The already queued Discard must retain its captured B baseline even after another activation.");
+                Assert.That(DebugCompiler.Changed(settings, secondVisit), Is.False);
+                Assert.That(File.Exists(DebugCompiler.Snapshot), Is.False, "Discard fallback must not create an applied snapshot.");
+            } finally {
+                DebugSettingsProvider.BeginVisit(null);
+                Undo.ClearUndo(settings); UnityEngine.Object.DestroyImmediate(settings);
+            }
+        }
+
+        [TestCase("replaced")] [TestCase("destroyed")] [TestCase("edited")]
+        public void DeferredChoiceRejectsChangedOrMissingOwner(string change) {
+            var owner = ScriptableObject.CreateInstance<DebugProjectSettings>();
+            var replacement = ScriptableObject.CreateInstance<DebugProjectSettings>();
+            var current = owner; var calls = 0;
+            try {
+                var accepted = DebugSettingsActions.Guard(owner, () => ++calls, () => current);
+                if (change == "replaced") current = replacement;
+                else if (change == "destroyed") UnityEngine.Object.DestroyImmediate(owner);
+                else owner.flags.Add(new DebugFlag());
+                Assert.Throws<InvalidOperationException>(() => accepted());
+                Assert.That(calls, Is.Zero);
+            } finally { if (owner != null) UnityEngine.Object.DestroyImmediate(owner); UnityEngine.Object.DestroyImmediate(replacement); }
+        }
+
+        [Test] public void IssueActionsReachTheInvalidFieldWithoutRepairingImportedState() {
+            var settings = ScriptableObject.CreateInstance<DebugProjectSettings>();
+            try {
+                settings.flags.Add(new DebugFlag { id = 1, key = "bad key" });
+                settings.tools.logTextBytes = 16;
+                settings.tools.gestureInterval = float.NaN;
+                var original = EditorJsonUtility.ToJson(settings);
+                using var serialized = new SerializedObject(settings);
+                var issues = DebugCompiler.Issues(settings);
+                Assert.That(DebugSettingsProvider.IssuePath(settings, issues.Single(i => i.StartsWith("Invalid C#"))), Is.EqualTo("flags.Array.data[0].key"));
+                Assert.That(DebugSettingsProvider.IssuePath(settings, issues.Single(i => i.StartsWith("Log entries"))), Is.EqualTo("tools.logTextBytes"));
+                Assert.That(DebugSettingsProvider.IssuePath(settings, issues.Single(i => i.StartsWith("Recovery gesture"))), Is.EqualTo("tools.gestureInterval"));
+                foreach (var issue in issues) {
+                    var path = DebugSettingsProvider.IssuePath(settings, issue);
+                    if (path != null) Assert.That(serialized.FindProperty(path), Is.Not.Null, issue);
+                }
+                Assert.That(EditorJsonUtility.ToJson(settings), Is.EqualTo(original));
+            } finally { UnityEngine.Object.DestroyImmediate(settings); }
         }
 
 

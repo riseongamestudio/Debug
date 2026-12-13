@@ -46,7 +46,7 @@ namespace RiseOn.Debug.Tests {
             root.Q("debug-menu").Add(input.Element);
             Time.timeScale = 0;
             try {
-                foreach (var field in new[] { root.Q<PopupField<string>>(), input.Element.Q<PopupField<string>>() }) {
+                foreach (var field in new[] { Severity(root), input.Element.Q<PopupField<string>>() }) {
                     Submit(field); yield return null; yield return null;
                     var popup = root.panel.visualTree.Q(className: GenericDropdownMenu.ussClassName);
                     Assert.That(popup, Is.Not.Null, field.label);
@@ -69,7 +69,7 @@ namespace RiseOn.Debug.Tests {
             var input = DebugWidgets.Input<int>("Close choices", "popup-close-test", () => new[] { new DebugChoice<int>("First", 0), new DebugChoice<int>("Second", 1) }, false);
             root.Q("debug-menu").Add(input.Element);
             try {
-                foreach (var field in new[] { root.Q<PopupField<string>>(), input.Element.Q<PopupField<string>>() }) {
+                foreach (var field in new[] { Severity(root), input.Element.Q<PopupField<string>>() }) {
                     DebugToolsSdk.Open(); yield return new WaitForSecondsRealtime(.2f);
                     Submit(field); yield return null; yield return null;
                     var popup = root.panel.visualTree.Q(className: GenericDropdownMenu.ussClassName);
@@ -97,7 +97,7 @@ namespace RiseOn.Debug.Tests {
                 yield return null;
                 var otherRoot = otherDocument.rootVisualElement.panel.visualTree;
                 var otherSheets = otherRoot.styleSheets.count;
-                foreach (var field in new[] { root.Q<PopupField<string>>(), input.Element.Q<PopupField<string>>() }) {
+                foreach (var field in new[] { Severity(root), input.Element.Q<PopupField<string>>() }) {
                     foreach (var width in new[] { 300, 360 }) {
                         root.style.width = width;
                         Submit(field); yield return null; yield return null;
@@ -148,6 +148,11 @@ namespace RiseOn.Debug.Tests {
                 host.enabled = true; input.Element.RemoveFromHierarchy(); Object.Destroy(otherOwner); Object.Destroy(otherPanel); DebugToolsSdk.Close();
             }
         }
+        private static PopupField<string> Severity(VisualElement root) {
+            var severity = root.Q("console").Q<PopupField<string>>();
+            Assert.That(severity?.label, Is.EqualTo("Severity"), "Exercise the console filter, never a preset from another tab.");
+            return severity;
+        }
         private static IEnumerator OpenConsole() {
             DebugToolsSdk.Open(); yield return new WaitForSecondsRealtime(.2f);
             var root = DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement;
@@ -168,7 +173,7 @@ namespace RiseOn.Debug.Tests {
                     temporary = new GameObject("Debug popup lifetime test").AddComponent<DebugHost>(); temporary.Initialize(original.config);
                     yield return OpenConsole();
                     var root = temporary.GetComponent<UIDocument>().rootVisualElement;
-                    var field = root.Q<PopupField<string>>();
+                    var field = Severity(root);
                     if (typed) {
                         var input = DebugWidgets.Input<int>("Lifetime choices", "popup-lifetime-test", () => new[] { new DebugChoice<int>("First", 0), new DebugChoice<int>("Second", 1) }, false);
                         root.Q("debug-menu").Add(input.Element); field = input.Element.Q<PopupField<string>>();
