@@ -22,7 +22,7 @@ Build type selection, compile-time flags, and typed developer tools for Unity. P
 
 <!-- riseon:self-install -->
 ```json
-{"dependencies":{"com.riseon.debug":"3.2.0"}}
+{"dependencies":{"com.riseon.debug":"3.2.1"}}
 ```
 <!-- /riseon:self-install -->
 
