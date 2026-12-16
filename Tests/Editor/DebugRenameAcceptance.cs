@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using NUnit.Framework;
 using RiseOn.Debug.Editor;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using UnityEditor;
 
 namespace RiseOn.Debug.Tests {

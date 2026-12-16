@@ -4,22 +4,22 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using RiseOn.Propositions;
-using RiseOn.Utils.Editor;
+using RiseOn.Proposition;
+using RiseOn.Core.Editor;
 using Sirenix.OdinInspector;
 using UnityEditor;
 using UnityEngine;
 
 namespace RiseOn.Debug.Editor {
     [Serializable, TypeRegistryItem("Build type is")]
-    internal sealed class BuildTypeIs : Proposition {
+    internal sealed class BuildTypeIs : global::RiseOn.Proposition.Proposition {
         [SerializeField] internal DebugBuildType type;
         public override bool Evaluate() { throw new InvalidOperationException("BuildTypeIs requires Debug's compile-time translator; it cannot evaluate runtime state."); }
     }
     [Serializable] internal sealed class DebugFlag {
         [HideInInspector] public int id;
         public string key = "NewFlag";
-        [SerializeReference, HideLabel, AllowedPropositionTypes(typeof(BuildTypeIs), typeof(PropositionFormula), typeof(PropositionNot), typeof(PropositionTrue), typeof(PropositionFalse), typeof(PropositionExternal), typeof(PropositionSO))]
+        [ShowInInspector, SerializeReference, HideLabel, AllowedPropositionTypes(typeof(BuildTypeIs), typeof(PropositionFormula), typeof(PropositionNot), typeof(PropositionTrue), typeof(PropositionFalse), typeof(PropositionExternal), typeof(PropositionSO))]
         public IProposition condition = new BuildTypeIs { type = DebugBuildType.Tester };
     }
     [Serializable] internal sealed class DebugFeatures { public bool commands = true; public bool console = true; public bool performance = true; internal string Bits => (commands ? "1" : "0") + (console ? "1" : "0") + (performance ? "1" : "0"); }

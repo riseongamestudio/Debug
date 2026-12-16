@@ -5,14 +5,24 @@ using UnityEngine.UIElements;
 namespace RiseOn.Debug {
     // A single 24-point drawing grid keeps the controls independent of font coverage.
     internal sealed class DebugIcon : VisualElement {
-        internal enum Mark { Close, Pin, Pinned, Clear, Copy, Export, Terminal, Info, Capture, Recenter, Reset, Check, Left, Right }
-        internal Mark Shape { get; private set; }
+        internal enum Mark { Close, Pin, Pinned, Clear, Copy, Export, Terminal, Info, Capture, Recenter, Reset, Check, Left, Right, Eye, EyeOff, Collapse, Follow, Warning, Error }
+        private Mark shape;
+        private Mark geometryShape;
+        private Color geometryColor;
+        private VectorImage geometry;
+        internal bool GeometryReady => geometry != null;
+        internal int GeometryBuildCount { get; private set; }
+        internal Mark Shape {
+            get => shape;
+            set { if (shape == value) return; shape = value; ReleaseGeometry(); MarkDirtyRepaint(); }
+        }
 
         internal DebugIcon(Mark shape) {
             Shape = shape;
             pickingMode = PickingMode.Ignore;
             AddToClassList("debug-icon");
             generateVisualContent += Draw;
+            RegisterCallback<DetachFromPanelEvent>(_ => ReleaseGeometry());
         }
 
         internal static Button Create(string name, Mark shape, string help, Action click, string caption = null) {
@@ -30,9 +40,39 @@ namespace RiseOn.Debug {
             icon.MarkDirtyRepaint();
         }
 
+        // Tessellate the same public Painter2D paths during bounded startup layout
+        // warmup. No command is invoked, focus moved, control enabled, or hidden panel
+        // rendered. A first user Open still performs its real first visible render.
+        internal void PrewarmGeometry() {
+            var color = resolvedStyle.color;
+            if (geometry != null && geometryShape == Shape && geometryColor == color) return;
+            ReleaseGeometry();
+            var image = ScriptableObject.CreateInstance<VectorImage>();
+            image.name = "Debug icon " + Shape;
+            image.hideFlags = HideFlags.HideAndDontSave;
+            try {
+                using var painter = new Painter2D();
+                Paint(painter, color);
+                if (!painter.SaveToVectorImage(image)) throw new InvalidOperationException("Debug icon vector preparation failed: " + Shape);
+                geometry = image; geometryShape = Shape; geometryColor = color;
+                ++GeometryBuildCount;
+            } catch {
+                UnityEngine.Object.Destroy(image);
+                throw;
+            }
+        }
+        private void ReleaseGeometry() {
+            if (geometry != null) UnityEngine.Object.Destroy(geometry);
+            geometry = null;
+        }
         private void Draw(MeshGenerationContext context) {
-            var pen = context.painter2D;
-            pen.strokeColor = pen.fillColor = resolvedStyle.color;
+            PrewarmGeometry();
+             // SaveToVectorImage trims the path bounds. Center them in the original 24-point grid.
+            var origin = new Vector2((24f - geometry.width) * .5f, (24f - geometry.height) * .5f);
+            context.DrawVectorImage(geometry, origin, 0, Vector2.one);
+        }
+        private void Paint(Painter2D pen, Color color) {
+            pen.strokeColor = pen.fillColor = color;
             pen.lineWidth = 2;
             pen.lineCap = LineCap.Round;
             pen.lineJoin = LineJoin.Round;
@@ -47,6 +87,22 @@ namespace RiseOn.Debug {
                     To(5, 15); To(5, 13); To(8, 10); To(8, 5); pen.ClosePath();
                     if (Shape == Mark.Pinned) pen.Fill();
                     Start(12, 15); To(12, 21);
+                    break;
+                case Mark.Collapse:
+                    Start(4, 8); To(12, 4); To(20, 8); To(12, 12); pen.ClosePath();
+                    Start(4, 12); To(12, 16); To(20, 12);
+                    Start(4, 16); To(12, 20); To(20, 16);
+                    break;
+                case Mark.Follow:
+                    Start(12, 4); To(12, 16); Start(6, 10); To(12, 16); To(18, 10);
+                    Start(5, 20); To(19, 20);
+                    break;
+                case Mark.Warning:
+                    Start(12, 3); To(22, 20); To(2, 20); pen.ClosePath();
+                    Start(12, 9); To(12, 13); Start(12, 16); To(12, 16.2f);
+                    break;
+                case Mark.Error:
+                    Ring(9); Start(9, 9); To(15, 15); Start(15, 9); To(9, 15);
                     break;
                 case Mark.Clear:
                     Start(4, 6); To(20, 6); Start(9, 6); To(9, 3); To(15, 3); To(15, 6);
@@ -90,6 +146,12 @@ namespace RiseOn.Debug {
                     break;
                 case Mark.Right:
                     Start(9, 6); To(15, 12); To(9, 18);
+                    break;
+                case Mark.Eye:
+                case Mark.EyeOff:
+                    Start(3, 12); pen.BezierCurveTo(new Vector2(7, 4), new Vector2(17, 4), new Vector2(21, 12));
+                    pen.BezierCurveTo(new Vector2(17, 20), new Vector2(7, 20), new Vector2(3, 12));
+                    if (Shape is Mark.Eye) Ring(3); else { Start(5, 5); To(19, 19); }
                     break;
             }
             pen.Stroke();

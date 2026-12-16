@@ -4,6 +4,23 @@ Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-16
+
+### Changed
+
+- Migration for `com.riseon.debug@4.0.0`: the package ID remains `com.riseon.debug`. Use namespace `RiseOn.Debug` and `DebugSdk`. Update assembly references and singular RiseOn settings/resource paths together. No compatibility aliases are provided.
+
+### Added
+
+- Read-only AI inspection reports settings issues with private diagnostics projected to safe public subjects.
+
+### Fixed
+
+- Keep the statistics HUD on two lines, hide it until a complete sample, and support light-theme controls and the global UI visibility toggle.
+- Prepare hidden menu layout and retain icon geometry before the first open; invalidate geometry when shape or theme color changes.
+- Preserve a paused console viewport across retained log eviction, pause Follow on scrollbar and keyboard input, and keep export status separate from dropped-log status.
+- Recognize generated registration initializers from UnityEngine.ScriptingModule as well as UnityEngine.CoreModule for Unity 6.7 managed stripping.
+
 ## [3.2.1] - 2026-12-14
 
 - Improve statistics readability over bright or busy game backgrounds with a subtle transparent surface, white text, a dark outline and a small shadow in both light and dark themes.

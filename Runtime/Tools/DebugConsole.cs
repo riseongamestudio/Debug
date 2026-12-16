@@ -7,82 +7,208 @@ using UnityEngine.UIElements;
 
 namespace RiseOn.Debug {
     internal static class DebugConsole {
+        private sealed class Row : VisualElement {
+            private readonly DebugIcon icon = new(DebugIcon.Mark.Info);
+            private readonly Label message = new();
+            private readonly Label time = new();
+            private readonly Label repetitions = new();
+
+            internal Row() {
+                AddToClassList("debug-log-row");
+                Add(icon);
+                var body = new VisualElement(); body.AddToClassList("debug-log-body"); Add(body);
+                message.AddToClassList("debug-log-message"); body.Add(message);
+                time.AddToClassList("debug-log-time"); body.Add(time);
+                repetitions.AddToClassList("debug-log-count"); Add(repetitions);
+                foreach (var child in new VisualElement[] { body, time, message, repetitions }) child.pickingMode = PickingMode.Ignore;
+            }
+
+            internal void Bind(DebugLogRow row, int index) {
+                var entry = row.Entry;
+                var warning = entry.Type == LogType.Warning;
+                var error = entry.Type is LogType.Error or LogType.Exception or LogType.Assert;
+                icon.Shape = error ? DebugIcon.Mark.Error : warning ? DebugIcon.Mark.Warning : DebugIcon.Mark.Info;
+                EnableInClassList("debug-log-warning", warning);
+                EnableInClassList("debug-log-error", error);
+                EnableInClassList("debug-log-alt", (index & 1) != 0);
+                message.enableRichText = false;
+                message.text = row.Summary;
+                time.text = entry.Time.ToLocalTime().ToString("HH:mm:ss.fff") + "   " + entry.Type;
+                repetitions.style.display = row.Count > 1 ? DisplayStyle.Flex : DisplayStyle.None;
+                repetitions.text = row.Count > 1 ? "×" + row.Count : "";
+                tooltip = entry.Message;
+            }
+        }
+
         internal static VisualElement Create() {
             var root = new VisualElement(); root.AddToClassList("debug-console");
             var workspace = new VisualElement(); workspace.AddToClassList("debug-console-workspace"); root.Add(workspace);
             var inspector = new ScrollView { name = "debug-console-inspector", horizontalScrollerVisibility = ScrollerVisibility.Hidden };
             inspector.AddToClassList("debug-console-inspector"); workspace.Add(inspector);
-            var search = new TextField("Search logs"); search.AddToClassList("debug-search"); inspector.Add(search);
+            var toolbar = new VisualElement(); toolbar.AddToClassList("debug-log-tools"); inspector.Add(toolbar);
+            var search = new TextField { name = "debug-log-search" };
+            search.textEdition.placeholder = "Search logs and stack";
+            search.AddToClassList("debug-search"); toolbar.Add(search);
+            var view = new DebugLogView();
+            bool collapse = false, follow = true;
+            long selected = 0;
+            var list = new ListView {
+                name = "debug-log-list", itemsSource = view.Rows, fixedItemHeight = 48, selectionType = SelectionType.Single,
+                makeItem = () => new Row(), bindItem = (element, index) => ((Row)element).Bind(view.Rows[index], index)
+            };
+            list.AddToClassList("debug-log-list"); workspace.Add(list);
+            var scroll = list.Q<ScrollView>();
+            var merge = DebugIcon.Create("debug-log-collapse", DebugIcon.Mark.Collapse, "Group identical logs", null);
+            var tail = DebugIcon.Create("debug-log-follow", DebugIcon.Mark.Follow, "Follow latest logs", null);
+            toolbar.Add(merge); toolbar.Add(tail);
             var filters = new VisualElement(); filters.AddToClassList("debug-console-filters"); inspector.Add(filters);
-            var severity = new PopupField<string>("Severity", new List<string> { "All", "Log", "Warning", "Error", "Assert", "Exception" }, 0); severity.AddToClassList("debug-field"); filters.Add(severity);
-            var collapse = new Toggle("Collapse"); collapse.AddToClassList("debug-field"); filters.Add(collapse);
-            var dropped = new Label(); dropped.AddToClassList("debug-hint"); inspector.Add(dropped);
-            var rows = new List<DebugLogEntry>();
-            var details = new TextField { multiline = true, isReadOnly = true }; details.AddToClassList("debug-detail"); details.verticalScrollerVisibility = ScrollerVisibility.Auto;
-            var disclosure = new Foldout { name = "debug-console-details", text = "Details", value = false }; disclosure.AddToClassList("debug-console-details"); disclosure.Add(details);
-            var list = new ListView { itemsSource = rows, fixedItemHeight = 44, makeItem = () => { var label = new Label(); label.AddToClassList("debug-log-row"); return label; }, bindItem = (element, index) => {
-                var entry = rows[index]; var label = (Label)element;
-                label.text = entry.Type + ": " + entry.Message.Replace('\n', ' ').Replace('\r', ' ');
-                label.tooltip = entry.Message;
-                label.EnableInClassList("debug-log-warning", entry.Type is LogType.Warning);
-                label.EnableInClassList("debug-log-error", entry.Type is LogType.Error or LogType.Assert or LogType.Exception);
-            } };
-            list.AddToClassList("debug-log-list");
-            list.selectionChanged += values => { if (values.FirstOrDefault() is DebugLogEntry entry) { details.SetValueWithoutNotify(entry.Message + "\n" + entry.Stack); disclosure.value = true; } };
+            var severity = new PopupField<string>("Severity", new List<string> { "All", "Log", "Warning", "Errors", "Error", "Assert", "Exception" }, 0);
+            severity.name = "debug-log-severity"; severity.AddToClassList("debug-field"); filters.Add(severity);
+            var info = Counter("Log", DebugIcon.Mark.Info, "info");
+            var warning = Counter("Warning", DebugIcon.Mark.Warning, "warning");
+            var error = Counter("Errors", DebugIcon.Mark.Error, "error");
+            var status = new Label { name = "debug-log-status", enableRichText = false };
+            status.AddToClassList("debug-hint"); status.style.display = DisplayStyle.None; inspector.Add(status);
+            var dropped = new Label { name = "debug-log-dropped" };
+            dropped.AddToClassList("debug-hint"); dropped.style.display = DisplayStyle.None; inspector.Add(dropped);
             var empty = new Label("No logs yet."); empty.AddToClassList("debug-empty"); inspector.Add(empty);
-            inspector.Add(disclosure); workspace.Add(list);
+            var disclosure = new Foldout { name = "debug-console-details", text = "Details", value = false };
+            disclosure.AddToClassList("debug-console-details"); disclosure.style.display = DisplayStyle.None;
+            var details = new TextField { multiline = true, isReadOnly = true, name = "debug-log-text" };
+            details.AddToClassList("debug-detail"); details.verticalScrollerVisibility = ScrollerVisibility.Auto;
+            disclosure.Add(details); root.Add(disclosure);
             var actions = new VisualElement(); actions.AddToClassList("debug-actions"); actions.AddToClassList("debug-console-actions"); root.Add(actions);
-            void Fit() {
-                var available = root.contentRect.height;
-                var actionHeight = actions.layout.height;
-                if (!float.IsFinite(available) || available <= 0 || !float.IsFinite(actionHeight)) return;
-                var workingHeight = Mathf.Max(0, available - actionHeight);
-                // Short sheets put auxiliary content beside the list, never around it.
-                var sideBySide = workingHeight < 320;
-                root.EnableInClassList("debug-console-side", sideBySide);
-                if (sideBySide) inspector.style.height = StyleKeyword.Auto;
-                else {
-                    var naturalHeight = inspector.contentContainer.layout.height;
-                    if (float.IsFinite(naturalHeight)) inspector.style.height = Mathf.Min(naturalHeight, Mathf.Max(0, workingHeight - 88));
-                }
-            }
-            root.RegisterCallback<GeometryChangedEvent>(_ => Fit());
-            actions.RegisterCallback<GeometryChangedEvent>(_ => Fit());
-            inspector.contentContainer.RegisterCallback<GeometryChangedEvent>(_ => Fit());
-            disclosure.RegisterValueChangedCallback(e => {
-                if (e.target != disclosure) return;
-                root.schedule.Execute(() => { Fit(); if (disclosure.value) inspector.ScrollTo(disclosure); });
+            var copy = DebugIcon.Create("debug-copy-details", DebugIcon.Mark.Copy, "Copy details", () => GUIUtility.systemCopyBuffer = details.value);
+            copy.SetEnabled(false);
+            var clear = DebugIcon.Create("debug-clear-logs", DebugIcon.Mark.Clear, "Clear logs", () => {
+                DebugLogs.Buffer.Clear(); SetFollow(true); Deselect(); status.style.display = DisplayStyle.None; Refresh();
             });
-            inspector.RegisterCallback<FocusInEvent>(e => { if (e.target is VisualElement element && inspector.Contains(element)) inspector.ScrollTo(element); });
-            string signature = null;
-            actions.Add(DebugIcon.Create("debug-clear-logs", DebugIcon.Mark.Clear, "Clear logs", () => {
-                DebugLogs.Buffer.Clear(); list.ClearSelection(); details.SetValueWithoutNotify(""); disclosure.value = false; Refresh();
-            }));
-            actions.Add(DebugIcon.Create("debug-copy-details", DebugIcon.Mark.Copy, "Copy details", () => GUIUtility.systemCopyBuffer = details.value));
-            actions.Add(DebugIcon.Create("debug-export-logs", DebugIcon.Mark.Export, "Export logs", () => {
+            var export = DebugIcon.Create("debug-export-logs", DebugIcon.Mark.Export, "Export logs", () => {
                 try {
                     var path = Path.Combine(Application.persistentDataPath, "RiseOnDebug-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + ".log");
-                    File.WriteAllText(path, DebugLogs.Buffer.Export()); details.SetValueWithoutNotify("Exported: " + path); disclosure.value = true;
-                } catch (Exception error) { details.SetValueWithoutNotify("Export failed: " + error); disclosure.value = true; }
-            }));
-            void Refresh() {
-                if (root.panel == null) return;
-                for (var parent = root; parent != null; parent = parent.parent) if (!parent.visible || parent.resolvedStyle.display is DisplayStyle.None) return;
-                var entries = DebugLogs.Buffer.Snapshot();
-                var next = entries.Length + ":" + DebugLogs.Buffer.Dropped + ":" + (entries.Length > 0 ? entries[entries.Length - 1].Time.Ticks : 0) + ":" + search.value + ":" + severity.value + ":" + collapse.value;
-                if (signature == next) return; signature = next;
-                rows.Clear(); var seen = new HashSet<string>();
-                foreach (var entry in entries) {
-                    if (severity.value is not "All" && entry.Type.ToString() != severity.value || (entry.Message + entry.Stack).IndexOf(search.value ?? "", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    if (collapse.value && !seen.Add(entry.Type + entry.Message + entry.Stack)) continue;
-                    rows.Add(entry);
+                    File.WriteAllText(path, DebugLogs.Buffer.Export()); ShowStatus("Exported: " + path);
+                } catch (Exception ex) { ShowStatus("Export failed: " + ex.Message); }
+            });
+            actions.Add(clear); actions.Add(copy); actions.Add(export);
+            void ShowStatus(string value) { status.text = value; status.style.display = DisplayStyle.Flex; }
+            void Fit() {
+                var available = root.contentRect.height - actions.layout.height;
+                if (!float.IsFinite(available) || available <= 0) return;
+                bool side = available < 320;
+                root.EnableInClassList("debug-console-side", side);
+                if (side != inspector.Contains(disclosure)) {
+                    if (side) inspector.Add(disclosure);
+                    else root.Insert(1, disclosure);
                 }
-                dropped.text = "Dropped: " + DebugLogs.Buffer.Dropped + " · text bytes: " + DebugLogs.Buffer.TextBytes;
-                empty.text = entries.Length is 0 ? "No logs yet." : "No logs match these filters.";
-                empty.style.display = rows.Count is 0 ? DisplayStyle.Flex : DisplayStyle.None;
-                list.RefreshItems();
+                if (side) inspector.style.height = StyleKeyword.Auto;
+                else {
+                    var natural = inspector.contentContainer.layout.height;
+                    if (float.IsFinite(natural)) inspector.style.height = Mathf.Min(natural, Mathf.Max(0, available - 188));
+                }
             }
-            root.schedule.Execute(Refresh).Every(250); return root;
+            void ScheduleFit(GeometryChangedEvent _) => root.schedule.Execute(Fit);
+            root.RegisterCallback<GeometryChangedEvent>(ScheduleFit);
+            actions.RegisterCallback<GeometryChangedEvent>(ScheduleFit);
+            inspector.contentContainer.RegisterCallback<GeometryChangedEvent>(ScheduleFit);
+            disclosure.RegisterValueChangedCallback(e => {
+                if (e.target == disclosure && e.newValue) inspector.schedule.Execute(() => {
+                    if (inspector.contentContainer.Contains(disclosure)) inspector.ScrollTo(disclosure);
+                });
+            });
+            inspector.RegisterCallback<FocusInEvent>(e => {
+                var content = inspector.contentContainer;
+                if (e.target is VisualElement element && element != content && content.Contains(element)) inspector.ScrollTo(element);
+            });
+            Button Counter(string filter, DebugIcon.Mark shape, string type) {
+                var button = DebugIcon.Create("debug-filter-" + type, shape, filter, () => severity.value = severity.value == filter ? "All" : filter);
+                button.AddToClassList("debug-log-counter"); button.AddToClassList("debug-log-" + type);
+                var count = new Label("0") { pickingMode = PickingMode.Ignore }; button.Add(count);
+                filters.Add(button); return button;
+            }
+            void UpdateCounter(Button button, int count, bool active) {
+                button.EnableInClassList("debug-log-on", active);
+                button.Q<Label>().text = count.ToString();
+            }
+            void SetFollow(bool enabled) {
+                follow = enabled;
+                tail.EnableInClassList("debug-log-on", enabled);
+                tail.tooltip = enabled ? "Pause auto-scroll" : "Follow latest logs";
+            }
+            void ScrollToLatest() {
+                if (follow && view.Rows.Count > 0) list.ScrollToItem(-1);
+            }
+            void ToggleFollow() {
+                SetFollow(!follow);
+                if (follow) { Deselect(); ScrollToLatest(); }
+            }
+            void ToggleCollapse() {
+                collapse = !collapse;
+                merge.EnableInClassList("debug-log-on", collapse);
+                merge.tooltip = collapse ? "Show individual logs" : "Group identical logs";
+                Refresh();
+            }
+            void Deselect() {
+                selected = 0;
+                list.SetSelectionWithoutNotify(Array.Empty<int>());
+                details.SetValueWithoutNotify(""); disclosure.value = false; disclosure.style.display = DisplayStyle.None; copy.SetEnabled(false);
+            }
+            void Select(DebugLogRow row) {
+                var entry = row.Entry;
+                selected = entry.Id; SetFollow(false);
+                disclosure.text = entry.Type + "   " + entry.Time.ToLocalTime().ToString("HH:mm:ss.fff");
+                details.SetValueWithoutNotify(string.IsNullOrEmpty(entry.Stack) ? entry.Message : entry.Message + "\n\n" + entry.Stack);
+                disclosure.style.display = DisplayStyle.Flex; disclosure.value = true; copy.SetEnabled(true);
+            }
+            list.selectionChanged += values => {
+                if (values.FirstOrDefault() is DebugLogRow row) Select(row);
+                else if (selected != 0) Deselect();
+            };
+            list.RegisterCallback<WheelEvent>(e => { if (e.delta.y < 0) SetFollow(false); }, TrickleDown.TrickleDown);
+            if (scroll != null) {
+                scroll.verticalScroller.RegisterCallback<PointerDownEvent>(_ => SetFollow(false), TrickleDown.TrickleDown);
+                scroll.RegisterCallback<KeyDownEvent>(e => {
+                    if (e.keyCode is KeyCode.PageUp or KeyCode.Home or KeyCode.UpArrow) SetFollow(false);
+                }, TrickleDown.TrickleDown);
+                scroll.RegisterCallback<PointerMoveEvent>(e => {
+                    if (e.pressedButtons != 0 && Mathf.Abs(e.deltaPosition.y) > .5f) SetFollow(false);
+                }, TrickleDown.TrickleDown);
+            }
+            void Refresh() {
+                var buffer = DebugLogs.Buffer;
+                if (root.panel == null || buffer == null) return;
+                for (var parent = root; parent != null; parent = parent.parent)
+                    if (!parent.visible || parent.resolvedStyle.display == DisplayStyle.None) return;
+                float offset = !follow && scroll != null ? scroll.scrollOffset.y : 0;
+                int top = Mathf.FloorToInt(offset / list.fixedItemHeight);
+                long anchor = offset > 0 && top >= 0 && top < view.Rows.Count ? view.Rows[top].Entry.Id : 0;
+                if (!view.Refresh(buffer, search.value, severity.value, collapse)) return;
+                var match = selected == 0 ? -1 : view.IndexOf(selected);
+                if (match < 0 && selected != 0) Deselect();
+                if (match >= 0) list.SetSelectionWithoutNotify(new[] { match });
+                list.RefreshItems();
+                if (anchor != 0) {
+                    int row = view.IndexOf(anchor);
+                    float y = row < 0 ? 0 : offset + (row - top) * list.fixedItemHeight;
+                    scroll.scrollOffset = new Vector2(scroll.scrollOffset.x, Mathf.Max(0, y));
+                }
+                var filter = severity.value;
+                UpdateCounter(info, view.InfoCount, filter == "Log");
+                UpdateCounter(warning, view.WarningCount, filter == "Warning");
+                UpdateCounter(error, view.ErrorCount, filter is "Errors" or "Error" or "Assert" or "Exception");
+                long omitted = buffer.Dropped;
+                dropped.style.display = omitted > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                if (omitted > 0) dropped.text = "Dropped " + omitted + " older logs";
+                empty.text = (view.InfoCount + view.WarningCount + view.ErrorCount == 0 && string.IsNullOrEmpty(search.value))
+                    ? "No logs yet." : "No matching logs.";
+                empty.style.display = view.Rows.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                if (follow) list.schedule.Execute(ScrollToLatest);
+            }
+            merge.clicked += ToggleCollapse; tail.clicked += ToggleFollow;
+            SetFollow(true);
+            search.RegisterValueChangedCallback(_ => Refresh());
+            severity.RegisterValueChangedCallback(_ => Refresh());
+            root.schedule.Execute(Refresh).Every(200);
+            return root;
         }
     }
 }

@@ -237,7 +237,9 @@ namespace RiseOn.Debug {
                     foreach (var group in tab.groups) {
                         var foldout = new Foldout { name = group.id, text = group.label, value = preview || DebugPrefs.Read(DebugPrefs.Key("group:" + group.id), true) };
                         foldout.AddToClassList("debug-group"); groups.Add(foldout);
-                        if (!preview) foldout.RegisterValueChangedCallback(e => DebugPrefs.Write(DebugPrefs.Key("group:" + group.id), e.newValue));
+                        if (!preview) foldout.RegisterValueChangedCallback(e => {
+                            if (e.target == foldout) DebugPrefs.Write(DebugPrefs.Key("group:" + group.id), e.newValue);
+                        });
                         view.Add(foldout);
                         foreach (var row in group.rows) {
                             var line = new VisualElement { name = row.id }; line.AddToClassList("debug-row"); foldout.Add(line);
@@ -250,7 +252,9 @@ namespace RiseOn.Debug {
                     foreach (var group in elements.Values.Where(e => !placed.Contains(e.Key)).OrderBy(e => layout.Category(e), StringComparer.Ordinal).ThenBy(e => e.Label, StringComparer.Ordinal).ThenBy(e => e.Key, StringComparer.Ordinal).GroupBy(e => layout.Category(e))) {
                         var foldout = new Foldout { text = group.Key, value = preview || DebugPrefs.Read(DebugPrefs.Key("category:" + group.Key), true) };
                         foldout.AddToClassList("debug-group"); groups.Add(foldout);
-                        if (!preview) foldout.RegisterValueChangedCallback(e => DebugPrefs.Write(DebugPrefs.Key("category:" + group.Key), e.newValue));
+                        if (!preview) foldout.RegisterValueChangedCallback(e => {
+                            if (e.target == foldout) DebugPrefs.Write(DebugPrefs.Key("category:" + group.Key), e.newValue);
+                        });
                         view.Add(foldout);
                         var line = new VisualElement(); line.AddToClassList("debug-row"); foldout.Add(line);
                         foreach (var item in group) { var cell = Element(item.Key); if (preview) { var hint = new Label("New " + item.Kind); hint.AddToClassList("debug-hint"); cell.Insert(0, hint); } line.Add(cell); }

@@ -7,6 +7,13 @@ using UnityEngine;
 
 namespace RiseOn.Debug.Tests {
     internal sealed class DebugLinkerTests {
+        private static string AssemblyPath(Type type) {
+#if UNITY_6000_7_OR_NEWER
+            return type.Assembly.GetLoadedAssemblyPath();
+#else
+            return type.Assembly.Location;
+#endif
+        }
         [Test] public void FinalDoesNotReadTheReportOrCreateRoots() {
             var active = DebugBuild.activeRequest;
             try {
@@ -17,11 +24,11 @@ namespace RiseOn.Debug.Tests {
 
         [Test] public void NoInputsOrUnrelatedAssemblyProduceNoRoots() {
             Assert.That(DebugLinker.Describe(Array.Empty<string>()), Is.Null);
-            Assert.That(DebugLinker.Describe(new[] { typeof(DebugLinker).Assembly.Location }), Is.Null);
+            Assert.That(DebugLinker.Describe(new[] { AssemblyPath(typeof(DebugLinker)) }), Is.Null);
         }
 
         [Test] public void DuplicateInputsKeepOneExactGeneratedRootAndIgnoreLookalikes() {
-            var file = typeof(DebugLinkerTests).Assembly.Location;
+            var file = AssemblyPath(typeof(DebugLinkerTests));
             var xml = DebugLinker.Describe(new[] { file, file });
             Assert.That(xml, Is.EqualTo(DebugLinker.Describe(new[] { file })));
             var assembly = XElement.Parse(xml).Elements("assembly").Single();

@@ -7,6 +7,71 @@ using UnityEngine.UIElements;
 
 namespace RiseOn.Debug.Tests {
     public class DebugUIPlayTests {
+        [UnityTest] public IEnumerator CuratedGroupPersistsOnlyItsOwnBooleanChanges() => GroupBooleanEventIsolation(true);
+        [UnityTest] public IEnumerator OthersGroupPersistsOnlyItsOwnBooleanChanges() => GroupBooleanEventIsolation(false);
+
+        private static IEnumerator GroupBooleanEventIsolation(bool curated) {
+            if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
+            var entry = DebugCatalog.Elements.First(element => element.Key.EndsWith(":RiseOn.Debug.Tests.Fixture.Async", System.StringComparison.Ordinal));
+            var layout = new DebugLayout();
+            const string groupId = "group-event-isolation";
+            const string tabId = "group-event-isolation-tab";
+            if (curated) layout.tabs.Add(new DebugTab { id = tabId, groups = new() {
+                new DebugGroup { id = groupId, rows = new() { new DebugRow { elements = new() { entry.Key } } } }
+            } });
+            var preference = DebugPrefs.Key(curated ? "group:" + groupId : "category:" + layout.Category(entry));
+            var saved = new[] { preference, DebugPrefs.Key("tab"), DebugPrefs.Key("pins"), "RiseOn.Debug.PreferenceIndex" }
+                .ToDictionary(key => key, key => PlayerPrefs.HasKey(key) ? PlayerPrefs.GetString(key) : null);
+            VisualElement menu = null;
+            Foldout Mount() {
+                menu = DebugMenu.Render(layout, false, initialSelection: curated ? tabId : "others");
+                DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(menu);
+                return menu.Q(entry.Key).GetFirstAncestorOfType<Foldout>();
+            }
+            try {
+                PlayerPrefs.DeleteKey(DebugPrefs.Key("pins"));
+                DebugPrefs.Write(preference, true);
+                var group = Mount();
+                yield return null;
+                Assert.That(group.value, Is.True);
+                foreach (var disclosure in new[] { false, true }) {
+                    VisualElement child = disclosure ? (VisualElement)new Foldout { text = "Nested details" } : new Toggle("Nested option");
+                    group.Add(child);
+                    var input = (INotifyValueChanged<bool>)child;
+                    var bubbled = 0;
+                    group.RegisterValueChangedCallback(e => { if (e.target == child) ++bubbled; });
+                    foreach (var expanded in new[] { true, false }) {
+                        group.value = !expanded;
+                        group.value = expanded;
+                        Assert.That(DebugPrefs.Read(preference, !expanded), Is.EqualTo(expanded), "The owning group must persist both directions.");
+                        foreach (var value in new[] { false, true }) {
+                            input.SetValueWithoutNotify(!value);
+                            input.value = value;
+                            Assert.That(DebugPrefs.Read(preference, !expanded), Is.EqualTo(expanded), "Descendant " + child.GetType().Name + " must not overwrite group persistence.");
+                            Assert.That(group.value, Is.EqualTo(expanded));
+                        }
+                    }
+                    Assert.That(bubbled, Is.EqualTo(4), "The regression must exercise real descendant propagation; do not suppress child events.");
+                    menu.RemoveFromHierarchy();
+                    group = Mount();
+                    yield return null;
+                    Assert.That(group.value, Is.False, "A rebuilt menu must retain the group's own collapse, regardless of the child's last true value.");
+                    group.value = true;
+                    menu.RemoveFromHierarchy();
+                    group = Mount();
+                    yield return null;
+                    Assert.That(group.value, Is.True, "The group's own expansion must also survive a rebuild.");
+                }
+            } finally {
+                menu?.RemoveFromHierarchy();
+                foreach (var item in saved) {
+                    if (item.Value == null) PlayerPrefs.DeleteKey(item.Key);
+                    else PlayerPrefs.SetString(item.Key, item.Value);
+                }
+            }
+        }
+
+
         [UnityTest] public IEnumerator ThemeChangesUpdateOpenMenuAndControlsWithoutRebuilding() {
             if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
             var host = DebugToolsSdk.host;
