@@ -1,5 +1,13 @@
 # Change history
 
+## [5.0.6] - 2026-12-18
+
+### Fixed
+
+- Use the Unity 6.7-compatible Input System package version `1.19.0`.
+- Consume Proposition 4.0.3, which restores the documented `PropositionSO` holder
+  used by Debug settings and editor validation.
+
 ## [5.0.3] - 2026-12-18
 
 - Publish the clean Unity 6.7 dependency closure.
