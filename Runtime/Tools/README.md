@@ -52,6 +52,10 @@ Pin a tool to reach it from **Pinned**. Debug keeps the form inputs and action i
 
 Declare `DebugPreference<T>` as a static field with a default value inside a static partial class. Use the same scalar types as options. Debug scopes preferences to the app and build type, and uses member and schema identifiers for tool values. **Reset Debug preferences** clears only Debug keys. It leaves game saves intact. Menu visibility, capture mode and action results do not persist between sessions.
 
+## Startup and hidden menu cost
+
+`DebugToolsSdk.Prewarm()` builds the runtime command tree, including custom factories and initial availability checks. The invisible, disabled layout coroutine waits for at most eight frames, then prepares retained icon geometry. This bounds only that coroutine: each attached runtime cell keeps its existing 250 ms availability refresh while the menu is closed or hidden. Availability changes can detach and recreate custom content. Include factory work, availability callbacks and recreation in startup and hidden-menu cost measurements. Prewarm does not invoke command bodies, and the Edit Mode preview remains separate. First-open readiness and disabled controls keep their existing behavior.
+
 ## Debug overlay
 
 Open **Project Settings → RiseOn → Debug → Overlay**. Set **Bubble Anchor** and **Bubble Offset** independently of **Stats Anchor** and **Stats Offset**. Choose **Apply flags and tools** to save the settings.

@@ -36,7 +36,7 @@ namespace RiseOn.Debug.Tests {
             static void Check() {
                 try {
                     ++sessions;
-                    var hosts = UnityEngine.Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None).Where(d => d.gameObject.name is "RiseOn Debug").ToArray();
+                    var hosts = UnityEngine.Object.FindObjectsByType<UIDocument>().Where(d => d.gameObject.name is "RiseOn Debug").ToArray();
                     if (hosts.Length is not 1) throw new InvalidOperationException("Expected one Debug host, got " + hosts.Length);
                     if (DebugToolsSdk.IsOpen || DebugToolsSdk.IsCapturing) throw new InvalidOperationException("A fresh Play session inherited menu or Capture state.");
                     if (DebugLogs.Buffer.Snapshot().Any(e => e.Message is "DEBUG PREVIOUS SESSION")) throw new InvalidOperationException("Collector retained the previous Play session.");

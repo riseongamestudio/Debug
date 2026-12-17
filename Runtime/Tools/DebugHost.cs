@@ -277,7 +277,9 @@ namespace RiseOn.Debug {
         private IEnumerator WarmMenuLayout(VisualElement cached) {
             // Geometry callbacks can change the narrow/short classes after the first
             // layout. Wait for two consecutive measured sizes, with a hard bound for
-            // unattached/hidden panels. No recurring scheduler or hidden render pass.
+            // unattached/hidden panels. This coroutine adds no recurring scheduler or
+            // hidden render pass. The attached menu separately retains each cell's
+            // 250 ms availability refresh; Render(false) also calls custom factories.
             Vector2 previous = default;
             for (var frame = 0; frame < 8; ++frame) {
                 yield return null;

@@ -448,7 +448,7 @@ namespace RiseOn.Debug.Tests {
             Assert.That(host, Is.Not.Null); Assert.That(DebugLogs.Buffer, Is.Not.Null);
             Assert.That(host.IsOpen, Is.False);
             Assert.That(host.StatsVisible, Is.EqualTo(DebugSdk.BuildType is DebugBuildType.Tester && DebugSdk.IsEnabled(DebugFeature.Performance)));
-            Assert.That(UnityEngine.Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
+            Assert.That(UnityEngine.Object.FindObjectsByType<UIDocument>().Length, Is.EqualTo(1));
         }
 
         [UnityTest] public IEnumerator CaptureHidesAndRestoresAllPickingAtZeroTimeScale() {
