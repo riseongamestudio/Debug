@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [5.0.7] - 2026-12-18
+
+### Fixed
+
+- Consume Proposition 4.0.4, which restores the read-only `PropositionSO.Proposition`
+  accessor required by Debug settings translation.
+
+## [5.0.6] - 2026-12-18
+
+- Keep the Input System as a consumer project dependency instead of requesting the unavailable `6.7.0` registry entry; runtime Input System APIs remain unchanged.
+
 ## [5.0.5] - 2026-12-18
 
 - Update release metadata after the 5.0.4 tag was frozen before changelog finalization.
