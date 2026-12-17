@@ -1,5 +1,7 @@
 # Change history
 
+## [Unreleased]
+
 ## [5.0.7] - 2026-12-18
 
 ### Fixed
