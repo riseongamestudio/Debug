@@ -1,6 +1,8 @@
 # Debug Contribution
 
-Author/reviewer reads [RiseOn rules]( https://github.com/riseongamestudio/upm/blob/6d334afd277a72a5e6a8afefeaa502de2e718e6f/CONTRIBUTING.md ). C# uses BOM/CRLF, not final newline; comments American English, const PascalCase, fields lowerCamelCase, minimum public. All Odin asmdef gates except Requirements. No shim/fallback-success, no SDK/game editing other than explicit operations.
+Author/reviewer reads [RiseOn rules]( https://github.com/riseongamestudio/upm/blob/3e7b6ad00d5cec42a6cc8aeae0413d229fa3d0d1/CONTRIBUTING.md ). C# uses BOM/CRLF, not final newline; comments American English, const PascalCase, fields lowerCamelCase, minimum public. All Odin asmdef gates except Requirements. No shim/fallback-success, no SDK/game editing other than explicit operations.
+
+Require Unity **6000.7.0f1 or newer**, Python 3.11+, Git and licensed Odin Inspector. The sole package is `com.riseon.debug` in namespace `RiseOn.Debug`. Earlier Unity versions are unsupported.
 
 ## Generator
 
@@ -25,7 +27,7 @@ Fixture tester uses -executeMethod RiseOn.Debug.Tests.DebugAcceptance.Setup -deb
 
 Lifecycle tester runs -executeMethod RiseOn.Debug.Tests.DebugLifecycleAcceptance.Run, not -quit; The entry automatically exits after two times Play turns off domain/scene reload. Every process still has a watchdog. The tester switches Play selection with SelectTester/SelectMarketing/SelectFinal and then runs PlayMode in the next invocation. Unity batchmode does not change touch/multitouch/keyboard/notch/heat control on real Android/iOS.
 
-The lint checker uses python tools/riseon.py check --root . --all --worktree --json-output <ngoài-repo> . Copy the .meta Unity generated from the correct copy package to the source, keep the GUID and leave the export-ignore tooling meta. Before release, run generator parity/lint raw HEAD/dependencies online and CI, then get separate push/tag permissions.
+The lint checker uses python tools/riseon.py check --root . --all --worktree --json-output <outside-repo> . Copy the .meta Unity generated from the correct copy package to the source, keep the GUID and leave the export-ignore tooling meta. Before release, run generator parity/lint raw HEAD/dependencies online and CI, then get separate push/tag permissions.
 
 ## Sorting order
 
@@ -34,3 +36,13 @@ The lint checker uses python tools/riseon.py check --root . --all --worktree --j
 The maintainer uses `DebugApply` in Runtime as the sole source for action labels. Generator checks use Roslyn to read literals, including uncompiled branches; Markdig 0.37.0 (test dependencies only) reads CommonMark in all READMEs and CHANGELOGs [Unreleased]. Dev runs `dotnet restore Generator~/Tests/GeneratorChecks.csproj --locked-mode` then `dotnet run --project Generator~/Tests/GeneratorChecks.csproj -c Release --no-restore` using SDK 8.0.408; Do not edit the issued history to make a green check.
 
 The maintainer fetches the full history and tags ( `git fetch --tags` if the clone already has enough history). Generator checks compare each version entry with the latest `v<SemVer>` release tag available in the HEAD history, preserving each byte after Git's checkout filter; Add new version section when released, no need to update check. A repo without a release tag will print a skip message; CI checkout uses `fetch-depth: 0` . Maintainers keep check cases for literals, constants across multiple files, uncompiled branches, and CommonMark structures.
+
+## Tooling and Editor AI interface
+
+Use the caller's `python tools/riseon.py bootstrap` and verified pinned requirements. Run `python tools/riseon.py check-tooling-pin --root .` before release. Regenerate this caller through the official updater; never copy another caller's pin. Include new files in an authorized Git candidate or inspect a complete Git-free physical snapshot, because worktree checks inside Git use indexed membership.
+
+With Unity CLI 1.0.x and the project's Editor ready, discover `unity command riseon actions --pack debug` and `unity command riseon issues --pack debug --include-info`. The provider ID is `debug`; its issue projection does not register package mutation actions. Do not invent action IDs. Inspect `complete` and `unavailableProviders` before interpreting the issue list. Follow the active Core package's `Docs/AI/RiseOnSetup.md` for discovery and preview/apply rules.
+
+Any .NET invocation above requires `DOTNET_GENERATE_ASPNET_CERTIFICATE=false`, `DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=false`, `DOTNET_CLI_TELEMETRY_OPTOUT=1`, `DOTNET_NOLOGO=1`, isolated `DOTNET_CLI_HOME`, `TEMP`, `TMP`, `NUGET_PACKAGES`, `NUGET_HTTP_CACHE_PATH` and `NUGET_PLUGINS_CACHE_PATH`. Use the tooling's account-state guard for real tools. Keep `GIT_OPTIONAL_LOCKS=0` during read-only inspections.
+
+Main owns final package manifest/dependency/version and changelog decisions. Offline source checks do not establish runtime, native, consumer, generator parity, exact-SHA hosted CI, immutable archive or served dependency acceptance. Require actual evidence for each applicable release gate; keep failures and do not replay unchanged green gates.

@@ -8,11 +8,7 @@ using UnityEngine;
 namespace RiseOn.Debug.Tests {
     internal sealed class DebugLinkerTests {
         private static string AssemblyPath(Type type) {
-#if UNITY_6000_7_OR_NEWER
             return type.Assembly.GetLoadedAssemblyPath();
-#else
-            return type.Assembly.Location;
-#endif
         }
         [Test] public void FinalDoesNotReadTheReportOrCreateRoots() {
             var active = DebugBuild.activeRequest;

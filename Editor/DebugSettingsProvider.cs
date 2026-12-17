@@ -29,6 +29,7 @@ namespace RiseOn.Debug.Editor {
         private static Vector4 previewInsets = new(0, 24, 0, 16);
         private static string restoreNameFocus;
         private static string layoutHash, entrySnapshot;
+        private static DebugPageCache presentation;
         private static bool reloading, drawn;
         [InitializeOnLoadMethod] private static void WatchReload() { AssemblyReloadEvents.beforeAssemblyReload += () => reloading = true; }
         [MenuItem("RiseOn/Debug", priority = 1000)]
@@ -37,6 +38,7 @@ namespace RiseOn.Debug.Editor {
         private static SettingsProvider Create() {
             return new(Page, SettingsScope.Project) {
                 activateHandler = (_, root) => {
+                    presentation?.Dispose(); presentation = new DebugPageCache();
                     drawn = false; var settings = DebugProjectSettings.Find(); BeginVisit(settings);
                     var scroll = new ScrollView(); pageScroll = scroll; root.Add(scroll);
                     topSurface = new IMGUIContainer(DrawTop); scroll.Add(topSurface);
@@ -47,13 +49,13 @@ namespace RiseOn.Debug.Editor {
                     builder.schedule.Execute(() => {
                         var settings = DebugProjectSettings.Find(); TrackOwner(settings);
                         menuHeading.style.display = settings == null ? DisplayStyle.None : DisplayStyle.Flex;
-                        var hash = settings == null ? "" : JsonUtility.ToJson(settings.tools.layout) + string.Join("|", DebugCatalog.Elements.Select(e => e.Key));
+                        var hash = settings == null ? "" : presentation.Read(settings).LayoutHash;
                         if (hash == layoutHash) return; layoutHash = hash;
                         try { DrawBuilder(settings); } catch (Exception exception) { error = exception.Message; }
                     }).Every(150);
                     Undo.undoRedoPerformed += Refresh;
                 },
-                deactivateHandler = () => { AskOnLeave(); tree.Dispose(); Undo.undoRedoPerformed -= Refresh; builder = null; pageScroll = null; topSurface = bottomSurface = null; focusPath = null; layoutHash = null; },
+                deactivateHandler = () => { AskOnLeave(); tree.Dispose(); presentation?.Dispose(); presentation = null; Undo.undoRedoPerformed -= Refresh; builder = null; pageScroll = null; topSurface = bottomSurface = null; focusPath = null; layoutHash = null; },
                 keywords = new[] { "Debug", "Tester", "Marketing", "flags", "cheat", "console", "capture", "build" }
             };
 
@@ -79,13 +81,14 @@ namespace RiseOn.Debug.Editor {
                     })).Draw();
                     return;
                 }
-                DrawIssues(settings);
+                var view = presentation.Read(settings);
+                DrawIssues(settings, view);
                 if (error != null) HelpBoxUtility.Draw(error, MessageType.Error);
-                var applied = DebugCompiler.IsApplied(settings);
-                var compiled = applied && DebugCompiled.ConfigHash == settings.Hash() && DebugSdk.BuildType == DebugPlaySettings.instance.selection;
+                var applied = view.Applied;
+                var compiled = applied && DebugCompiled.ConfigHash == view.Hash && DebugSdk.BuildType == DebugPlaySettings.instance.selection;
                 var busy = EditorApplication.isCompiling || EditorApplication.isPlayingOrWillChangePlaymode;
                 if (HelpBoxUtility.Draw(EditorApplication.isCompiling ? "Compiling; wait before Play." : compiled ? "Applied and compiled." : applied ? "Applied; waiting for compilation." : "Unapplied flags or tools.", compiled && !busy ? MessageType.Info : MessageType.Warning,
-                    new GUIContent(DebugApply.Label, (applied ? "" : DebugCompiler.UnappliedReason(settings) + "\n") + "Generate all build types and save tool settings. Scripts change only through Refactor."), !busy && !compiled))
+                    new GUIContent(DebugApply.Label, (applied ? "" : view.UnappliedReason + "\n") + "Generate all build types and save tool settings. Scripts change only through Refactor."), !busy && !compiled))
                     ConfirmOwned(settings, DebugApply.Label, "Generate flags for all build types and save tool settings?\nScripts change only through Refactor.", DebugApply.Label, () => DebugCompiler.Apply(settings));
                 using (new EditorGUI.DisabledScope(busy)) ChoiceFieldUtility.Enum(new GUIContent("Play type", "Saved in UserSettings. Player builds choose their own type. Wait for compilation before Play."), DebugPlaySettings.instance.selection, picked => Run(() => DebugPlaySettings.instance.Select(picked)), false);
                 var root = tree.Begin(settings);
@@ -109,18 +112,20 @@ namespace RiseOn.Debug.Editor {
                                 Undo.RecordObject(settings, "Remove Debug flag"); settings.flags.Remove(flag); EditorUtility.SetDirty(settings); DeferredSave.Request(settings); tree.Dispose();
                             });
                         }), "Remove Debug flag", marksFirstRow: true);
-                        var renames = DebugCompiler.Renames(settings);
-                        if (renames.Count > 0) {
+                        var renameCandidates = view.Renames;
+                        if (view.GeneratedInputIssue == null && renameCandidates.Count > 0) {
                             HelpBoxUtility.Draw("Preview renames before selecting " + DebugApply.Label + ". Refactor edits only the callers you reviewed.", MessageType.Info);
                             if (GUILayout.Button("Preview renames")) Run(() => {
+                                var renames = DebugCompiler.Renames(settings);
                                 flagPlan = CodeRename.Preview(typeof(DebugFlags), renames);
                                 keyPlan = CodeRename.Preview(typeof(DebugFlagKey), renames);
-                                planFiles = flagPlan.Paths.Concat(keyPlan.Paths).Distinct().ToDictionary(path => path, File.ReadAllBytes);
+                                planFiles = flagPlan.Paths.Concat(keyPlan.Paths).Distinct().Append(DebugCompiler.SharedInput).ToDictionary(path => path, File.ReadAllBytes);
                                 planHash = settings.Hash();
                             });
                             if (flagPlan != null && keyPlan != null) {
                                 EditorGUILayout.LabelField("Callers", string.Join(", ", flagPlan.Paths.Concat(keyPlan.Paths).Distinct()), EditorStyles.wordWrappedLabel);
                                 if (GUILayout.Button("Refactor")) Run(() => {
+                                    var renames = DebugCompiler.Renames(settings);
                                     if (planHash != settings.Hash()) throw new InvalidOperationException("Rename preview is stale. Preview again.");
                                     foreach (var file in planFiles) if (!File.Exists(file.Key) || !File.ReadAllBytes(file.Key).SequenceEqual(file.Value)) throw new InvalidOperationException("Rename callers changed: " + file.Key + ". Preview again.");
                                     // Each symbol preview may share a file. Refresh the second only after the first was verified and written.
@@ -492,9 +497,7 @@ namespace RiseOn.Debug.Editor {
             DrawStatus(DebugBuildType.Marketing, "M", 6, 4);
 
             void DrawStatus(DebugBuildType type, string abbreviation, int start, int span) {
-                bool? enabled;
-                try { enabled = DebugFlagCompiler.Translate(flag.condition, type).Result; }
-                catch (Exception) { enabled = null; }
+                var enabled = presentation.Read(entryOwner).Status(flag, type);
                 var state = enabled switch { true => "on", false => "off", _ => "invalid" };
                 var style = enabled == false ? EditorStyles.miniLabel : EditorStyles.miniBoldLabel;
                 var cell = new Rect(line.x + start * unit, line.y, span * unit, line.height);
@@ -524,16 +527,16 @@ namespace RiseOn.Debug.Editor {
             DebugSettingsActions.Confirm(title, message, accept, guarded);
         }
 
-        private static void DrawIssues(DebugProjectSettings settings) {
-            foreach (var message in DebugCompiler.Issues(settings).Distinct()) {
-                var path = IssuePath(settings, message);
+        private static void DrawIssues(DebugProjectSettings settings, DebugPageCache.Snapshot view) {
+            foreach (var message in view.Issues) {
+                var path = view.IssuePaths[message];
                 if (path != null) {
                     new SettingsIssue(BuildTarget.NoTarget, true, message, message == "Flag IDs must be positive and unique." ? "Review flags" : "Edit", () => {
                         var section = path.StartsWith("flags", StringComparison.Ordinal) ? "Flags" : path is "tools.showVisibilityToggle" or "tools.sortingOrder" or "tools.gestureTaps" or "tools.gestureInterval" or "tools.gestureSize" or "tools.bubbleAnchor" or "tools.statsAnchor" or "tools.bubbleOffset" or "tools.statsOffset" ? "Overlay" : "Tools";
                         SessionState.SetBool("RiseOn.Debug." + section, true);
                         focusPath = path; SettingsFocus.Request(settings, path);
                     }).Draw();
-                } else if (settings.tools.layout.Validate().Contains(message)) {
+                } else if (view.LayoutIssues.Contains(message)) {
                     new SettingsIssue(BuildTarget.NoTarget, true, message, "Review menu", () => { if (builder != null) pageScroll?.ScrollTo(builder); }).Draw();
                 } else if (message.StartsWith("Debug tool assets must be outside", StringComparison.Ordinal)) {
                     var asset = new UnityEngine.Object[] { settings.tools.panel, settings.tools.style, settings.tools.panel == null ? null : settings.tools.panel.themeStyleSheet }.FirstOrDefault(a => a != null && message.EndsWith(AssetDatabase.GetAssetPath(a), StringComparison.Ordinal));
@@ -581,10 +584,11 @@ namespace RiseOn.Debug.Editor {
             pageScroll.verticalScroller.value = Mathf.Max(0, local.y - 32);
         }
 
-        private static void Refresh() { layoutHash = null; builder?.MarkDirtyRepaint(); if (Event.current != null) RepaintUtility.Request(); }
+        private static void Refresh() { presentation?.Invalidate(); layoutHash = null; builder?.MarkDirtyRepaint(); if (Event.current != null) RepaintUtility.Request(); }
         private static void Run(Action action) {
-            try { action(); error = null; Refresh(); }
+            try { action(); error = null; }
             catch (Exception exception) { error = exception.Message; }
+            finally { Refresh(); }
         }
 
         internal static bool RemoveLayout(DebugProjectSettings settings, object container, Func<string, string, bool> confirm = null) {
@@ -654,6 +658,141 @@ namespace RiseOn.Debug.Editor {
         }
 
     }
+    // Presentation only. Apply, Play, build and CLI keep their fresh compiler checks.
+    internal sealed class DebugPageCache : IDisposable {
+        internal sealed class Snapshot {
+            internal string Hash, LayoutHash, UnappliedReason, GeneratedInputIssue;
+            internal bool Applied;
+            internal string[] Issues;
+            internal List<(string From, string To)> Renames;
+            internal readonly Dictionary<string, string> IssuePaths = new();
+            internal readonly HashSet<string> LayoutIssues = new();
+            internal readonly Dictionary<DebugFlag, bool?[]> States = new();
+            internal bool? Status(DebugFlag flag, DebugBuildType type) => States.TryGetValue(flag, out var states) ? states[(int)type] : null;
+        }
+        private Snapshot snapshot;
+        private DebugProjectSettings owner;
+        private readonly List<(UnityEngine.Object Target, int Dirty)> watched = new();
+        private byte[] inputContents;
+        private double nextInputCheck;
+        private DebugBuildType playType;
+        private bool disposed;
+        internal DebugPageCache() {
+            EditorApplication.projectChanged += Invalidate;
+            EditorApplication.hierarchyChanged += Invalidate;
+            EditorApplication.update += Poll;
+            EditorApplication.update += PollInput;
+            EditorApplication.playModeStateChanged += PlayChanged;
+            EditorUserBuildSettings.activeBuildTargetChanged += Invalidate;
+            Undo.undoRedoPerformed += Invalidate;
+            ObjectChangeEvents.changesPublished += ObjectChanged;
+            AssemblyReloadEvents.beforeAssemblyReload += Dispose;
+        }
+        internal void Invalidate() { snapshot = null; }
+        internal Snapshot Read(DebugProjectSettings settings) {
+            if (disposed) throw new ObjectDisposedException(nameof(DebugPageCache));
+            Poll();
+            if (snapshot != null && ReferenceEquals(settings, owner)) return snapshot;
+            snapshot = null;
+            // Sample before rebuilding. A concurrent rewrite during compiler/rename
+            // reads is still noticed by the next update, never accepted as baseline.
+            inputContents = ReadInput();
+            nextInputCheck = EditorApplication.timeSinceStartup + .25;
+            var next = new Snapshot();
+            watched.Clear();
+            if (settings != null) {
+                // CollectDependencies can omit unsaved panel/style references. Seed
+                // these roots explicitly so transient and saved authoring agree.
+                var roots = new UnityEngine.Object[] { settings, settings.tools.panel, settings.tools.style }.Where(item => item != null).ToArray();
+                foreach (var dependency in roots.Concat(EditorUtility.CollectDependencies(roots)).Distinct())
+                    if (dependency != null) watched.Add((dependency, EditorUtility.GetDirtyCount(dependency)));
+                next.Hash = settings.Hash();
+                next.LayoutHash = JsonUtility.ToJson(settings.tools.layout) + string.Join("|", DebugCatalog.Elements.Select(e => e.Key));
+                next.LayoutIssues.UnionWith(settings.tools.layout.Validate());
+                foreach (var flag in settings.flags) {
+                    var states = new bool?[3];
+                    foreach (var type in new[] { DebugBuildType.Final, DebugBuildType.Tester, DebugBuildType.Marketing }) {
+                        try { states[(int)type] = DebugFlagCompiler.Translate(flag.condition, type).Result; }
+                        catch (Exception) { states[(int)type] = null; }
+                    }
+                    next.States[flag] = states;
+                }
+            }
+            next.Issues = DebugCompiler.Issues(settings).Distinct().ToArray();
+            foreach (var message in next.Issues) next.IssuePaths[message] = settings == null ? null : DebugSettingsProvider.IssuePath(settings, message);
+            next.Applied = DebugCompiler.IsApplied(settings);
+            next.UnappliedReason = DebugCompiler.UnappliedReason(settings);
+            next.Renames = ReadRenames(settings, out next.GeneratedInputIssue);
+            if (next.GeneratedInputIssue != null) {
+                next.Issues = next.Issues.Append(next.GeneratedInputIssue).ToArray();
+                next.IssuePaths[next.GeneratedInputIssue] = "flags";
+                next.Applied = false;
+                next.UnappliedReason = next.GeneratedInputIssue;
+            }
+            owner = settings; playType = DebugPlaySettings.instance.selection;
+            return snapshot = next;
+        }
+        // Display-only parser: the same seven-field flag records as DebugCompiler.Renames.
+        // Reject malformed IDs explicitly; IO and unrelated failures still propagate.
+        private static List<(string From, string To)> ReadRenames(DebugProjectSettings settings, out string issue) {
+            issue = null;
+            if (settings == null || !File.Exists(DebugCompiler.SharedInput)) return new();
+            var lines = File.ReadAllLines(DebugCompiler.SharedInput);
+            var old = new Dictionary<int, (string Key, int Line)>();
+            for (var i = 0; i < lines.Length; ++i) {
+                var fields = lines[i].Split('|');
+                if (fields.Length != 7 || fields[0] != "F") continue;
+                if (!int.TryParse(fields[1], out var id)) {
+                    issue = DebugCompiler.SharedInput + ": line " + (i + 1) + ": flag ID '" + fields[1] + "' is not a 32-bit integer. Record: " + lines[i];
+                    return new();
+                }
+                if (old.TryGetValue(id, out var previous)) {
+                    issue = DebugCompiler.SharedInput + ": line " + (i + 1) + ": duplicate flag ID '" + fields[1] + "' (first at line " + previous.Line + "). Record: " + lines[i];
+                    return new();
+                }
+                old.Add(id, (fields[2], i + 1));
+            }
+            return settings.flags.Where(flag => old.TryGetValue(flag.id, out var entry) && entry.Key != flag.key).Select(flag => (old[flag.id].Key, flag.key)).ToList();
+        }
+        // Repaint/scroll checks are in-memory. Only the existing Editor update
+        // reads one exact generated-input file, at most four times per second.
+        // Content equality catches preserved timestamps/lengths without recursive
+        // Assets watches, directory handles, worker callbacks or watcher startup.
+        private void Poll() {
+            if (snapshot == null) return;
+            if (playType != DebugPlaySettings.instance.selection || watched.Any(item => item.Target == null || EditorUtility.GetDirtyCount(item.Target) != item.Dirty)) Invalidate();
+        }
+        private void PollInput() {
+            if (snapshot == null || EditorApplication.timeSinceStartup < nextInputCheck) return;
+            nextInputCheck = EditorApplication.timeSinceStartup + .25;
+            try {
+                var contents = ReadInput();
+                if (contents == null ? inputContents != null : inputContents == null || !contents.SequenceEqual(inputContents)) Invalidate();
+            } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+                // Do not keep a valid-looking snapshot after an unreadable input.
+                // Fresh compiler/rename reads retain their existing error behavior.
+                Invalidate();
+            }
+        }
+        private static byte[] ReadInput() => File.Exists(DebugCompiler.SharedInput) ? File.ReadAllBytes(DebugCompiler.SharedInput) : null;
+        private void PlayChanged(PlayModeStateChange _) { Invalidate(); }
+        private void ObjectChanged(ref ObjectChangeEventStream _) { Invalidate(); }
+        public void Dispose() {
+            if (disposed) return;
+            disposed = true;
+            EditorApplication.projectChanged -= Invalidate;
+            EditorApplication.hierarchyChanged -= Invalidate;
+            EditorApplication.update -= Poll;
+            EditorApplication.update -= PollInput;
+            EditorApplication.playModeStateChanged -= PlayChanged;
+            EditorUserBuildSettings.activeBuildTargetChanged -= Invalidate;
+            Undo.undoRedoPerformed -= Invalidate;
+            ObjectChangeEvents.changesPublished -= ObjectChanged;
+            AssemblyReloadEvents.beforeAssemblyReload -= Dispose;
+            snapshot = null; owner = null; inputContents = null; watched.Clear();
+        }
+    }
+
     [CustomEditor(typeof(DebugProjectSettings))]
     internal sealed class DebugSettingsInspector : UnityEditor.Editor {
         public override void OnInspectorGUI() { if (GUILayout.Button("Open Debug settings")) DebugSettingsProvider.Open(); }

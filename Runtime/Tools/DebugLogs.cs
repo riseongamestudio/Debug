@@ -78,6 +78,7 @@ namespace RiseOn.Debug {
     }
     internal sealed class DebugLogView {
         private readonly List<DebugLogEntry> entries = new();
+        private readonly List<DebugLogRow> nextRows = new();
         private readonly Dictionary<CollapseKey, int> groups = new();
         private readonly Dictionary<long, int> indices = new();
         // Only displayed summaries are materialized, on the view's refresh path.
@@ -91,6 +92,7 @@ namespace RiseOn.Debug {
         internal int WarningCount { get; private set; }
         internal int ErrorCount { get; private set; }
         internal List<DebugLogRow> Rows { get; } = new();
+        internal long RowsVersion { get; private set; }
         internal int IndexOf(long id) => indices.TryGetValue(id, out var index) ? index : -1;
         internal bool Refresh(DebugLogBuffer buffer, string search, string severity, bool collapse) {
             search ??= ""; severity ??= "All";
@@ -102,7 +104,7 @@ namespace RiseOn.Debug {
             this.buffer = buffer; this.search = search; this.severity = severity; this.collapse = collapse; initialized = true;
             PruneSummaries();
             InfoCount = WarningCount = ErrorCount = 0;
-            Rows.Clear(); groups.Clear(); indices.Clear();
+            nextRows.Clear(); groups.Clear(); indices.Clear();
             foreach (var entry in entries) {
                 if (entry.Message.IndexOf(search, StringComparison.OrdinalIgnoreCase) < 0 && entry.Stack.IndexOf(search, StringComparison.OrdinalIgnoreCase) < 0) continue;
                 if (entry.Type == LogType.Log) ++InfoCount;
@@ -111,17 +113,27 @@ namespace RiseOn.Debug {
                 if (!Matches(entry.Type, severity)) continue;
                 var key = new CollapseKey(entry);
                 if (collapse && groups.TryGetValue(key, out var index)) {
-                    var row = Rows[index];
-                    Rows[index] = new DebugLogRow(row.Entry, row.Count + 1, row.Summary);
+                    var row = nextRows[index];
+                    nextRows[index] = new DebugLogRow(row.Entry, row.Count + 1, row.Summary);
                     indices.Add(entry.Id, index);
                 } else {
-                    index = Rows.Count;
-                    Rows.Add(new DebugLogRow(entry, 1, Summary(entry)));
+                    index = nextRows.Count;
+                    nextRows.Add(new DebugLogRow(entry, 1, Summary(entry)));
                     indices.Add(entry.Id, index);
                     if (collapse) groups.Add(key, index);
                 }
             }
+            PublishRows();
             return true;
+        }
+        private void PublishRows() {
+            bool changed = Rows.Count != nextRows.Count;
+            for (var i = 0; !changed && i < Rows.Count; ++i)
+                changed = Rows[i].Entry.Id != nextRows[i].Entry.Id || Rows[i].Count != nextRows[i].Count;
+            // Entry IDs identify immutable messages, stacks, timestamps and summaries.
+            // Counter-only changes must not rebind the list or disturb its scroll state.
+            if (changed) { Rows.Clear(); Rows.AddRange(nextRows); ++RowsVersion; }
+            nextRows.Clear();
         }
         private static bool IsError(LogType type) => type is LogType.Error or LogType.Assert or LogType.Exception;
         private static bool Matches(LogType type, string severity) => severity switch {

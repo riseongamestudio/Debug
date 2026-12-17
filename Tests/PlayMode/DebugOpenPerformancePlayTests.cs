@@ -105,6 +105,24 @@ namespace RiseOn.Debug.Tests {
                     // Only the runtime-cloned panel is redirected. No GameView/EditorPrefs/asset edits.
                     panel.targetTexture = target;
                     panel.clearColor = true; panel.colorClearValue = new Color(.3f, .4f, .5f, 1);
+                    // An independent no-Debug reference, plus reversed-clear challenge,
+                    // uses this exact target/readback pipeline. Never derive it from ui-hidden.
+                    Color32[] clearReference = null;
+                    var display = scope.root.style.display;
+                    scope.root.style.display = DisplayStyle.None;
+                    try {
+                        panel.colorClearValue = new Color(.5f, .4f, .3f, 1);
+                        yield return SettlePanel();
+                        var challenge = ReadAndSavePixels(target, output, "clear-challenge");
+                        panel.colorClearValue = new Color(.3f, .4f, .5f, 1);
+                        yield return SettlePanel();
+                        clearReference = ReadAndSavePixels(target, output, "clear-reference");
+                        Assert.That(DebugPixelValidation.ClearReference(clearReference, challenge, width, height), Is.Null);
+                    } finally {
+                        scope.root.style.display = display;
+                        panel.colorClearValue = new Color(.3f, .4f, .5f, 1);
+                    }
+                    var pixelChecks = new List<Action>();
                     foreach (var dark in new[] { false, true }) {
                         var theme = dark ? "dark" : "light";
                         // Compare the normal states, not the previous theme's keyboard-focused eye.
@@ -118,6 +136,8 @@ namespace RiseOn.Debug.Tests {
                         Assert.That(safe.worldBound.height, Is.EqualTo(scope.root.worldBound.height).Within(1), "RT geometry must not use Screen aspect ratio.");
                         Assert.That(hud.text, Is.EqualTo(sample));
                         Assert.That(hud.isElided, Is.False);
+                        Assert.That(hud.resolvedStyle.backgroundColor.a, Is.EqualTo(.24f).Within(.005f));
+                        Assert.That(hud.resolvedStyle.color.a, Is.EqualTo(1f).Within(.005f));
                         Assert.That(hud.worldBound.xMax, Is.EqualTo(safe.worldBound.xMax - scope.host.config.statsOffset.x).Within(1));
                         Assert.That(hud.worldBound.yMin, Is.EqualTo(safe.worldBound.yMin + scope.host.config.statsOffset.y).Within(1));
                         File.WriteAllText(Path.Combine(output, theme + "-hud-state.json"), JsonUtility.ToJson(new HudState {
@@ -139,17 +159,21 @@ namespace RiseOn.Debug.Tests {
                         Assert.That(eye.Q<DebugIcon>().resolvedStyle.color, Is.EqualTo(icon));
                         Assert.That(eye.worldBound.width, Is.EqualTo(bubble.worldBound.width).Within(1));
                         Assert.That(eye.worldBound.height, Is.EqualTo(bubble.worldBound.height).Within(1));
-                        SavePixels(target, output, theme + "-bubble");
+                        var normalPixels = SavePixels(target, output, theme + "-bubble", hud, scope.root, clearReference, pixelChecks);
                         hud.style.textShadow = new TextShadow { color = Color.clear };
                         yield return SettlePanel();
-                        SavePixels(target, output, theme + "-no-shadow");
+                        var noShadowPixels = SavePixels(target, output, theme + "-no-shadow", clearReference: clearReference, deferredChecks: pixelChecks);
+                        var decorationBounds = hud.worldBound; var decorationCanvas = scope.root.worldBound;
+                        int decorationWidth = target.width, decorationHeight = target.height;
+                        bool decorationSrgb = target.sRGB && QualitySettings.activeColorSpace == ColorSpace.Linear;
+                        pixelChecks.Add(() => AssertHudPixels(normalPixels, clearReference, decorationWidth, decorationHeight, decorationBounds, decorationCanvas, decorationSrgb, noShadowPixels));
                         hud.style.textShadow = StyleKeyword.Null;
                         yield return SettlePanel();
                         Submit(bubble);
                         var menu = scope.root.Q("debug-menu");
                         yield return WaitFor(() => IsFullyVisible(menu), "menu visible for pixels");
                         yield return SettlePanel();
-                        SavePixels(target, output, theme + "-menu");
+                        SavePixels(target, output, theme + "-menu", hud, scope.root, clearReference, pixelChecks);
                         Submit(menu.Q<Button>("debug-close"));
                         yield return WaitFor(() => menu.resolvedStyle.display == DisplayStyle.None, "close before toggle pixels");
                         var toggle = scope.root.Q<Button>("debug-visibility-toggle");
@@ -157,14 +181,16 @@ namespace RiseOn.Debug.Tests {
                         Assert.That(DebugToolsSdk.IsUiHidden, Is.True);
                         Assert.That(toggle.resolvedStyle.opacity, Is.Zero);
                         Assert.That(bubble.enabledInHierarchy, Is.False);
-                        SavePixels(target, output, theme + "-ui-hidden");
+                        SavePixels(target, output, theme + "-ui-hidden", clearReference: clearReference, deferredChecks: pixelChecks);
                         // The invisible hit target remains available, as specified by the SDK.
                         Submit(toggle); yield return SettlePanel();
                         Assert.That(DebugToolsSdk.IsUiHidden, Is.False);
                         Assert.That(bubble.enabledInHierarchy, Is.True);
                         Assert.That(toggle.resolvedStyle.opacity, Is.EqualTo(1));
-                        SavePixels(target, output, theme + "-ui-restored", hud, scope.root);
+                        SavePixels(target, output, theme + "-ui-restored", hud, scope.root, clearReference, pixelChecks);
                     }
+                    // Retain BOTH themes and every hidden/restored PNG even if HUD glyphs fail.
+                    foreach (var check in pixelChecks) check();
                 } finally {
                     panel.targetTexture = oldTarget; panel.clearColor = oldClear; panel.colorClearValue = oldColor;
                     target.Release(); Object.DestroyImmediate(target);
@@ -303,55 +329,53 @@ namespace RiseOn.Debug.Tests {
             public Vector2 screen, target;
             public bool srgb;
         }
-        private static void SavePixels(RenderTexture target, string output, string name, Label hud = null, VisualElement root = null) {
+        private static Color32[] ReadAndSavePixels(RenderTexture target, string output, string name) {
             var old = RenderTexture.active;
             var texture = new Texture2D(target.width, target.height, TextureFormat.RGBA32, false);
             try {
                 RenderTexture.active = target;
                 texture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0); texture.Apply();
-                var pixels = texture.GetPixels32();
-                Assert.That(pixels.Any(p => p.a != 0), Is.True, "Reject an unrendered transparent target.");
+                // Save BEFORE validation, including transparent/bad reference failures.
                 var path = Path.Combine(output, name + ".png");
                 File.WriteAllBytes(path, texture.EncodeToPNG()); TestContext.WriteLine("DEBUG_PANEL_PIXELS " + path);
-                if (name.EndsWith("ui-hidden", StringComparison.Ordinal))
-                    Assert.That(pixels.All(p => p.Equals(pixels[0])), Is.True, "Invisible toggle footprint must render no pixels anywhere.");
-                else
-                    Assert.That(pixels.Any(p => !p.Equals(pixels[0])), Is.True, "Reject a blank/clear-only panel capture.");
-                if (hud != null) AssertHudPixels(pixels, target.width, target.height, hud, root);
+                return texture.GetPixels32();
             } finally { RenderTexture.active = old; Object.DestroyImmediate(texture); }
         }
-        private static void AssertHudPixels(Color32[] pixels, int width, int height, Label hud, VisualElement root) {
-            var bounds = hud.worldBound;
-            var canvas = root.worldBound;
+        private static Color32[] SavePixels(RenderTexture target, string output, string name, Label hud = null,
+            VisualElement root = null, Color32[] clearReference = null, List<Action> deferredChecks = null) {
+            var pixels = ReadAndSavePixels(target, output, name);
+            // Snapshot bounds at capture time; deferred checks must not read a later layout.
+            var hudBounds = hud == null ? default : hud.worldBound;
+            var canvas = root == null ? default : root.worldBound;
+            bool srgb = target.sRGB && QualitySettings.activeColorSpace == ColorSpace.Linear;
+            void Validate() {
+                if (clearReference != null) {
+                    var error = name.EndsWith("ui-hidden", StringComparison.Ordinal)
+                        ? DebugPixelValidation.Hidden(pixels, clearReference, target.width, target.height)
+                        : DebugPixelValidation.Visible(pixels, clearReference, target.width, target.height);
+                    Assert.That(error, Is.Null, name);
+                } else {
+                    // Console captures have no hidden-state contract; preserve their existing gates.
+                    Assert.That(pixels.Any(p => p.a != 0), Is.True, "Reject an unrendered transparent target.");
+                    Assert.That(pixels.Any(p => !p.Equals(pixels[0])), Is.True, "Reject a blank/clear-only panel capture.");
+                    Assert.That(name.EndsWith("ui-hidden", StringComparison.Ordinal), Is.False, "A hidden capture requires an independent reference.");
+                }
+                if (hud != null) AssertHudPixels(pixels, clearReference, target.width, target.height, hudBounds, canvas, srgb);
+            }
+            if (deferredChecks == null) Validate(); else deferredChecks.Add(Validate);
+            return pixels;
+        }
+        private static void AssertHudPixels(Color32[] pixels, Color32[] clearReference, int width, int height, Rect bounds, Rect canvas, bool srgb, Color32[] noShadow = null) {
+            Assert.That(canvas.width, Is.GreaterThan(0)); Assert.That(canvas.height, Is.GreaterThan(0));
+            Assert.That(bounds.xMax, Is.EqualTo(canvas.xMax - 4).Within(1), "HUD must stay at the configured top-right anchor.");
+            Assert.That(bounds.yMin, Is.EqualTo(canvas.yMin + 4).Within(1), "HUD must stay at the configured top-right anchor.");
             float sx = width / canvas.width, sy = height / canvas.height;
-            int x0 = Mathf.Clamp(Mathf.FloorToInt((bounds.xMin - canvas.xMin) * sx), 0, width - 1);
-            int x1 = Mathf.Clamp(Mathf.CeilToInt((bounds.xMax - canvas.xMin) * sx), x0 + 1, width);
-            int y0 = Mathf.Clamp(Mathf.FloorToInt((bounds.yMin - canvas.yMin) * sy), 0, height - 1);
-            int y1 = Mathf.Clamp(Mathf.CeilToInt((bounds.yMax - canvas.yMin) * sy), y0 + 1, height);
-            var clear = pixels[0];
-            int count = 0, lowContrast = 0, solidWhite = 0, dark = 0;
-            int[] ink = new int[2], fill = new int[2];
-            for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) {
-                var p = pixels[(height - 1 - y) * width + x];
-                ++count;
-                int delta = Math.Max(Math.Abs(p.r - clear.r), Math.Max(Math.Abs(p.g - clear.g), Math.Abs(p.b - clear.b)));
-                // Keep the existing subtle 8% background; reject an opaque white fill.
-                if (delta <= 24) ++lowContrast;
-                if (p.r >= 250 && p.g >= 250 && p.b >= 250) ++solidWhite;
-                if (p.r < 100 && p.g < 100 && p.b < 100) ++dark;
-                int line = 2 * (y - y0) / (y1 - y0);
-                if (delta >= 32) ++ink[line];
-                if (p.r >= 215 && p.g >= 215 && p.b >= 215) ++fill[line];
-            }
-            Assert.That(count, Is.GreaterThan(0));
-            Assert.That((float)solidWhite / count, Is.LessThan(.6f), "Reject blank white HUD rectangle.");
-            Assert.That((float)lowContrast / count, Is.GreaterThan(.25f), "HUD must retain translucent background around glyphs.");
-            Assert.That(dark, Is.GreaterThan(8), "Outline/shadow glyph contrast must survive capture.");
-            for (int line = 0; line < ink.Length; ++line) {
-                Assert.That(ink[line], Is.GreaterThan(8), "Expected visible stats line " + line);
-                Assert.That((float)fill[line] / ink[line], Is.GreaterThan(.1f),
-                    "A dark outline without a readable white face is not a valid stats line " + line);
-            }
+            int x0 = Mathf.FloorToInt((bounds.xMin - canvas.xMin) * sx);
+            int x1 = Mathf.CeilToInt((bounds.xMax - canvas.xMin) * sx);
+            int y0 = Mathf.FloorToInt((bounds.yMin - canvas.yMin) * sy);
+            int y1 = Mathf.CeilToInt((bounds.yMax - canvas.yMin) * sy);
+            Assert.That(DebugPixelValidation.Hud(pixels, clearReference, width, height, x0, y0, x1, y1, .24, srgb), Is.Null);
+            if (noShadow != null) Assert.That(DebugPixelValidation.HudDecorations(pixels, noShadow, clearReference, width, height, x0, y0, x1, y1, .24, srgb), Is.Null);
         }
         private static string OutputDirectory() {
             var root = Environment.GetEnvironmentVariable("RISEON_DEBUG_PERF_EVIDENCE");

@@ -181,15 +181,19 @@ namespace RiseOn.Debug {
                 float offset = !follow && scroll != null ? scroll.scrollOffset.y : 0;
                 int top = Mathf.FloorToInt(offset / list.fixedItemHeight);
                 long anchor = offset > 0 && top >= 0 && top < view.Rows.Count ? view.Rows[top].Entry.Id : 0;
+                var rowsVersion = view.RowsVersion;
                 if (!view.Refresh(buffer, search.value, severity.value, collapse)) return;
-                var match = selected == 0 ? -1 : view.IndexOf(selected);
-                if (match < 0 && selected != 0) Deselect();
-                if (match >= 0) list.SetSelectionWithoutNotify(new[] { match });
-                list.RefreshItems();
-                if (anchor != 0) {
-                    int row = view.IndexOf(anchor);
-                    float y = row < 0 ? 0 : offset + (row - top) * list.fixedItemHeight;
-                    scroll.scrollOffset = new Vector2(scroll.scrollOffset.x, Mathf.Max(0, y));
+                bool rowsChanged = rowsVersion != view.RowsVersion;
+                if (rowsChanged) {
+                    var match = selected == 0 ? -1 : view.IndexOf(selected);
+                    if (match < 0 && selected != 0) Deselect();
+                    if (match >= 0) list.SetSelectionWithoutNotify(new[] { match });
+                    list.RefreshItems();
+                    if (anchor != 0) {
+                        int row = view.IndexOf(anchor);
+                        float y = row < 0 ? 0 : offset + (row - top) * list.fixedItemHeight;
+                        scroll.scrollOffset = new Vector2(scroll.scrollOffset.x, Mathf.Max(0, y));
+                    }
                 }
                 var filter = severity.value;
                 UpdateCounter(info, view.InfoCount, filter == "Log");
@@ -201,7 +205,7 @@ namespace RiseOn.Debug {
                 empty.text = (view.InfoCount + view.WarningCount + view.ErrorCount == 0 && string.IsNullOrEmpty(search.value))
                     ? "No logs yet." : "No matching logs.";
                 empty.style.display = view.Rows.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
-                if (follow) list.schedule.Execute(ScrollToLatest);
+                if (follow && rowsChanged) list.schedule.Execute(ScrollToLatest);
             }
             merge.clicked += ToggleCollapse; tail.clicked += ToggleFollow;
             SetFollow(true);
