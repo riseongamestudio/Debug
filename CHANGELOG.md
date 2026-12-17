@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [5.0.5] - 2026-12-18
+
+- Update release metadata after the 5.0.4 tag was frozen before changelog finalization.
+
 Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
 ## [5.0.4] - 2026-12-18
