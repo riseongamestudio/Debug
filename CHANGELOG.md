@@ -1,5 +1,12 @@
 # Change history
 
+## [5.0.7] - 2026-12-18
+
+### Fixed
+
+- Consume Proposition 4.0.4, which restores the read-only `PropositionSO.Proposition`
+  accessor required by Debug settings translation.
+
 ## [5.0.6] - 2026-12-18
 
 ### Fixed
