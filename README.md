@@ -1,4 +1,4 @@
-﻿# RiseOn Debug
+# RiseOn Debug
 
 Build type selection, compile-time flags, and typed developer tools for Unity. Package `com.riseon.debug`, namespace `RiseOn.Debug`.
 
