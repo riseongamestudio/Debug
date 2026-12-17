@@ -17,6 +17,14 @@
 - Consume Proposition 4.0.3, which restores the documented `PropositionSO` holder
   used by Debug settings and editor validation.
 
+## [5.0.5] - 2026-12-18
+
+- Update release metadata after the 5.0.4 tag was frozen before changelog finalization.
+
+## [5.0.4] - 2026-12-18
+
+- Update Proposition dependency to 4.0.2.
+
 ## [5.0.3] - 2026-12-18
 
 - Publish the clean Unity 6.7 dependency closure.
