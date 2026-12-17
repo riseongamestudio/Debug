@@ -4,6 +4,9 @@ Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+## [5.0.1] - 2026-12-17
+
+
 - Contribute Debug status and settings navigation to the RiseOn settings overview.
 
 - **Breaking:** Unity 6000.7.0f1 is now the minimum supported Editor version.
