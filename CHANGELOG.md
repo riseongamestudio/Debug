@@ -1,8 +1,4 @@
-# Change history
-
-## [Unreleased]
-
-Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
+# Change history`r`n`r`nChanges to `com.riseon.debug` according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
 ## [5.0.4] - 2026-12-18
 
@@ -154,3 +150,4 @@ Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachang
 ### Phát hành
 
 - Use Propositions 2.1.0 containing read-only accessors; RiseOn dependencies are taken according to the released version from the registry.
+
