@@ -2,8 +2,12 @@
 
 ## [Unreleased]
 
-
 Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
+
+## [5.0.4] - 2026-12-18
+
+- Update Proposition dependency to 4.0.2.
+
 
 ## [5.0.2] - 2026-12-17
 
