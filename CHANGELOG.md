@@ -11,27 +11,18 @@
 
 ## [5.0.6] - 2026-12-18
 
-### Fixed
-
-- Use the Unity 6.7-compatible Input System package version `1.19.0`.
-- Consume Proposition 4.0.3, which restores the documented `PropositionSO` holder
-  used by Debug settings and editor validation.
+- Keep the Input System as a consumer project dependency instead of requesting the unavailable `6.7.0` registry entry; runtime Input System APIs remain unchanged.
 
 ## [5.0.5] - 2026-12-18
 
 - Update release metadata after the 5.0.4 tag was frozen before changelog finalization.
 
+Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
+
 ## [5.0.4] - 2026-12-18
 
 - Update Proposition dependency to 4.0.2.
 
-## [5.0.3] - 2026-12-18
-
-- Publish the clean Unity 6.7 dependency closure.
-
-
-
-Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
 ## [5.0.2] - 2026-12-17
 
