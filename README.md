@@ -22,12 +22,12 @@ Build type selection, compile-time flags, and typed developer tools for Unity. P
 
 <!-- riseon:self-install -->
 ```json
-{"dependencies":{"com.riseon.debug":"5.0.1"}}
+{"dependencies":{"com.riseon.debug": "5.0.2"}}
 ```
 <!-- /riseon:self-install -->
 
 Git: `https://github.com/riseongamestudio/Debug.git`  
-Local: `"com.riseon.debug": "file:D:/path/to/Debug"`.
+Local: `"com.riseon.debug": "5.0.2"`.
 
 ## Overview
 
@@ -59,3 +59,13 @@ MIT. See [LICENSE.md](LICENSE.md).
 
 Build validators read `DebugBuild.CurrentType` from `RiseOn.Debug.Editor`. It reports the active BuildPlayer request and defaults to Final when no request is active. The read is not a persistent setting and does not use the Play Mode selection or Development flag.
 
+
+Local package folder: `Packages/com.riseon.debug` or a local package checkout containing this package folder.
+
+Dependency installation sources: com.riseon.core, com.riseon.proposition, com.riseon.serialization, com.unity.nuget.mono-cecil, com.unity.inputsystem, com.unity.modules.uielements, com.unity.modules.jsonserialize, com.annulusgames.lit-motion and com.unity.modules.androidjni are declared in package.json and resolved from their configured registries or Unity built-ins.
+
+Git: https://github.com/riseongamestudio/Debug.git
+Local: file:../Debug
+
+Git: https://github.com/riseongamestudio/Debug.git
+Local: file:../Debug

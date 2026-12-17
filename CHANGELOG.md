@@ -1,8 +1,14 @@
 # Change history
 
+## [Unreleased]
+
+
 Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [5.0.2] - 2026-12-17
+
+- Unity 6000.7 dependency closure update.
+
 
 ## [5.0.1] - 2026-12-17
 
