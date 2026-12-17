@@ -1,6 +1,9 @@
 # Change history
 
-## [Unreleased]
+## [5.0.3] - 2026-12-18
+
+- Publish the clean Unity 6.7 dependency closure.
+
 
 
 Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
