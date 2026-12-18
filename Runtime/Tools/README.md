@@ -1,6 +1,6 @@
 # Tools and declarations
 
-Keep developer tools in a separate assembly that references `RiseOn.Debug.Tools`. Set its two define constraints to `ODIN_INSPECTOR` and `UNITY_EDITOR || DEBUG_TOOLS`. The generator calls private members through a static partial class. Keep tool code out of production assemblies.
+Keep developer tools in a separate assembly that references `RiseOn.Debug.Tools`. Set its two define constraints to `ODIN_INSPECTOR_4_1` and `UNITY_EDITOR || DEBUG_TOOLS`. The generator calls private members through a static partial class. Keep tool code out of production assemblies.
 
 After adding or changing declarations, click **Apply flags and tools** and build through `DebugBuild.BuildPlayer`. The build keeps generated registration methods even if a scene has no reference to the package. You do not need to add an assembly attribute or reference a command class from gameplay. Rebuild the Player to pick up this change.
 
