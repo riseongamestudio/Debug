@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Publish this patch with the full UPM tooling commit 1640fe3.
+
 - Publish the corrected package version for the immutable release tag.
 
 - Publish this patch with the corrected UPM release workflow pin.
