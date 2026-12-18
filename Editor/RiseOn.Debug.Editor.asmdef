@@ -1,7 +1,18 @@
 {
   "name": "RiseOn.Debug.Editor",
   "rootNamespace": "RiseOn.Debug.Editor",
-  "references": ["RiseOn.Debug", "RiseOn.Debug.Tools", "RiseOn.Utils", "RiseOn.Utils.Editor", "RiseOn.Propositions", "RiseOn.Serializables"],
-  "includePlatforms": ["Editor"],
-  "defineConstraints": ["ODIN_INSPECTOR"]
+  "references": [
+    "RiseOn.Debug",
+    "RiseOn.Debug.Tools",
+    "RiseOn.Core",
+    "RiseOn.Core.Editor",
+    "RiseOn.Proposition",
+    "RiseOn.Serialization"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "defineConstraints": [
+    "ODIN_INSPECTOR_4"
+  ]
 }

@@ -1,7 +1,21 @@
 {
   "name": "RiseOn.Debug.InputChecks",
   "rootNamespace": "RiseOn.Debug.InputChecks",
-  "references": ["RiseOn.Debug", "Unity.InputSystem", "Unity.ugui"],
-  "defineConstraints": ["ODIN_INSPECTOR", "UNITY_EDITOR || DEBUG_TOOLS", "DEBUG_SUPPORT_UGUI"],
-  "versionDefines": [{"name":"com.unity.ugui","expression":"2.0.0","define":"DEBUG_SUPPORT_UGUI"}]
+  "references": [
+    "RiseOn.Debug",
+    "Unity.InputSystem",
+    "UnityEngine.UI"
+  ],
+  "defineConstraints": [
+    "UNITY_EDITOR || DEBUG_TOOLS",
+    "DEBUG_SUPPORT_UGUI",
+    "ODIN_INSPECTOR_4"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.unity.ugui",
+      "expression": "2.0.0",
+      "define": "DEBUG_SUPPORT_UGUI"
+    }
+  ]
 }
