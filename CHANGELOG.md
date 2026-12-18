@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Publish this patch with the corrected UPM release workflow pin.
+
 - Publish the Odin Inspector 4 gate migration with the refreshed release tooling pin.
 
 ## [5.0.8] - 2026-12-18
