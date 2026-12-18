@@ -1,6 +1,8 @@
 # Change history
 
-## [Unreleased]`n`n- Update the package Odin Inspector gate to `ODIN_INSPECTOR_4` for Unity 6000.7.
+## [Unreleased]
+
+- Update the package Odin Inspector gate to `ODIN_INSPECTOR_4` for Unity 6000.7.
 
 ## [5.0.7] - 2026-12-18
 
