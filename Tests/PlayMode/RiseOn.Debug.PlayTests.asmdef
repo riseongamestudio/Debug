@@ -17,6 +17,6 @@
   "defineConstraints": [
     "UNITY_INCLUDE_TESTS",
     "UNITY_EDITOR || DEBUG_TOOLS",
-    "ODIN_INSPECTOR_4"
+    "ODIN_INSPECTOR_4_1"
   ]
 }
