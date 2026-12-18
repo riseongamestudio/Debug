@@ -1,6 +1,6 @@
 # Tools and declarations
 
-Keep developer tools in a separate assembly that references `RiseOn.Debug.Tools`. Set its two define constraints to `ODIN_INSPECTOR` and `UNITY_EDITOR || DEBUG_TOOLS`. The generator calls private members through a static partial class. Keep tool code out of production assemblies.
+Keep developer tools in a separate assembly that references `RiseOn.Debug.Tools`. Set its two define constraints to `ODIN_INSPECTOR_4` and `UNITY_EDITOR || DEBUG_TOOLS`. The generator calls private members through a static partial class. Keep tool code out of production assemblies.
 
 After adding or changing declarations, click **Apply flags and tools** and build through `DebugBuild.BuildPlayer`. The build keeps generated registration methods even if a scene has no reference to the package. You do not need to add an assembly attribute or reference a command class from gameplay. Rebuild the Player to pick up this change.
 
@@ -65,7 +65,7 @@ Offsets are measured from the selected safe-area edges. A centered axis remains 
 
 Tap the bug to open tools. Select **×** to close the menu. The rounded 34 × 34 button accepts touches inside its outline. Drag it to move it and release to save the relative position for the next session. Cancelling a drag restores the previous position. **Info → Reset bubble position** restores the project anchor.
 
-When Performance is enabled, use **Info → Stats HUD** to show or hide statistics. Touches pass through to the game. FPS uses unscaled time. Memory reports Unity’s used memory in MiB. It shows **N/A** until a valid reading arrives. For process RSS, use a platform profiler.
+When Performance is enabled, use **Info → Stats HUD** to show or hide statistics. Touches pass through to the game. FPS uses unscaled time over the latest update interval. The first line pairs FPS with 1% Low, the frame rate over the slowest 1% of up to 600 recent frames. 1% Low shows a dash until 100 frames have elapsed. The second line shows only Memory, Unity’s used memory in MiB. It shows **N/A** until a valid reading arrives. For process RSS, use a platform profiler.
 
 ## Capture and console
 
@@ -73,6 +73,6 @@ In non-Final builds, use `DebugToolsSdk.Open()`, `Close()`, `IsOpen`, `SetCaptur
 
 Marketing starts in Capture when Commands, Console and Performance are all off. The overlay is hidden before it joins the panel. No gesture can reveal it during startup Capture. To restore tools deliberately, call `DebugToolsSdk.Open()` or `DebugToolsSdk.SetCaptureMode(false)` after the host is ready. After starting Capture from **Info**, tap three times in the top-left 80 × 80 UI units to restore the tools. By default, leave at most 0.75 seconds between taps. Adjust these gesture settings in **Overlay**. This changes neither the build classification nor the compiled tool assemblies. Tester and Marketing with any feature enabled keep their normal startup behavior.
 
-The console can filter by severity, search, collapse repeats, inspect details, clear the buffer, copy details and export logs to `Application.persistentDataPath`. Export includes build information and dropped-message counts. It stays on the device. Review exported logs for sensitive information before sharing them. Clearing the console affects only the bounded Debug buffer.
+Search the message or stack trace. Tap a severity count to filter, then tap again to show all. The stack button groups identical messages and shows their repeat count. Select a row to inspect its trace and pause scrolling. The down arrow follows new entries. Use the bottom actions to clear the buffer, copy details or export logs to `Application.persistentDataPath`. Export includes build information and dropped-message counts. It stays on the device. Review exported logs for sensitive information before sharing them. Clearing the console affects only the bounded Debug buffer.
 
 [Package overview](../../README.md)
