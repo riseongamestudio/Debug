@@ -18,6 +18,22 @@ Build type selection, compile-time flags, and typed developer tools for Unity. P
 - Licensed [Odin Inspector](https://odininspector.com).
 - `com.riseon.core` 8.0.0, `com.riseon.proposition` 4.0.4, `com.riseon.serialization` 5.0.0, Input System 1.19.0, LitMotion 2.0.2, and the Unity modules listed in `package.json`.
 
+## Dependencies
+
+The package resolves these exact dependencies from the RiseOn and OpenUPM registries. Unity modules are built into the Editor.
+
+| Package | Version | Source |
+| --- | --- | --- |
+| com.riseon.core | 8.0.0 | RiseOn registry |
+| com.riseon.proposition | 4.0.4 | RiseOn registry |
+| com.riseon.serialization | 5.0.0 | RiseOn registry |
+| com.unity.nuget.mono-cecil | 1.11.6 | Unity registry |
+| com.unity.inputsystem | 1.19.0 | Unity registry |
+| com.unity.modules.uielements | 1.0.0 | Unity module |
+| com.unity.modules.jsonserialize | 1.0.0 | Unity module |
+| com.annulusgames.lit-motion | 2.0.2 | OpenUPM |
+| com.unity.modules.androidjni | 1.0.0 | Unity module |
+
 ## Installation
 
 <!-- riseon:self-install -->

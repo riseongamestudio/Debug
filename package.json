@@ -28,5 +28,6 @@
     "build-types",
     "developer-tools",
     "scripting"
-  ]
+  ],
+  "unityRelease": "0f1"
 }
