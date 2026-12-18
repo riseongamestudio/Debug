@@ -6,5 +6,5 @@
   "overrideReferences": true,
   "precompiledReferences": ["Sirenix.OdinInspector.Attributes.dll"],
   "optionalUnityReferences": ["TestAssemblies"],
-  "defineConstraints": ["ODIN_INSPECTOR", "UNITY_INCLUDE_TESTS", "UNITY_EDITOR || DEBUG_TOOLS"]
+  "defineConstraints": ["ODIN_INSPECTOR_4", "UNITY_INCLUDE_TESTS", "UNITY_EDITOR || DEBUG_TOOLS"]
 }
