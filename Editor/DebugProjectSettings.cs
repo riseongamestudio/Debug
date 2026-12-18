@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using Sirenix.OdinInspector;
 using UnityEditor;
 using UnityEngine;
@@ -18,7 +18,7 @@ namespace RiseOn.Debug.Editor {
         [SerializeField] internal DebugToolsConfig tools = new();
         internal const string Path = "Assets/RiseOn/Debug/Editor/Resources/DebugSettings.asset";
         internal static DebugProjectSettings Find() {
-            var paths = AssetFindUtils.Paths("t:DebugProjectSettings").ToArray();
+            var paths = AssetFindUtility.Paths("t:DebugProjectSettings").ToArray();
             if (paths.Length > 1) throw new InvalidOperationException("Multiple Debug settings assets: " + string.Join(", ", paths));
             return paths.Length is 0 ? null : AssetDatabase.LoadAssetAtPath<DebugProjectSettings>(paths[0]);
         }

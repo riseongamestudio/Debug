@@ -195,7 +195,9 @@ namespace RiseOn.Debug.Tests {
                 End(0, corner);
                 yield return null; yield return null;
                 Assert.That(bubble.worldBound.xMin, Is.EqualTo(safe.xMin).Within(1));
-                Assert.That(bubble.worldBound.yMax, Is.EqualTo(safe.yMax).Within(1));
+                var stackBottom = DebugToolsSdk.host.config.showVisibilityToggle
+                    ? root.Q("debug-visibility-toggle").worldBound.yMax : bubble.worldBound.yMax;
+                Assert.That(stackBottom, Is.EqualTo(safe.yMax).Within(1), "The complete draggable control stack must stay inside the safe area.");
                 Assert.That(DebugPrefs.Read(DebugPrefs.Key("bubble-x"), -1f), Is.Zero);
                 Assert.That(DebugPrefs.Read(DebugPrefs.Key("bubble-y"), -1f), Is.EqualTo(1f));
                 Assert.That(changes, Is.Zero);
@@ -256,6 +258,23 @@ namespace RiseOn.Debug.Tests {
             } finally { holder.RemoveFromHierarchy(); }
         }
 
+        [Test] public void StatsUseRollingFrameTimesAndEvictOldHitches() {
+            using var stats = new DebugStats();
+            foreach (var invalid in new[] { 0f, -1f, float.NaN, float.PositiveInfinity })
+                Assert.That(stats.Sample(invalid, .001f, out _), Is.False);
+            string text = null;
+            for (int i = 0; i < 99; ++i) stats.Sample(.01f, .001f, out text);
+            StringAssert.Contains("1% Low -", text);
+            stats.Sample(.1f, .001f, out text);
+            StringAssert.StartsWith("10 FPS · 1% Low 10\nMemory ", text);
+            stats.Sample(.05f, .001f, out text);
+            StringAssert.Contains("1% Low 13\n", text);
+            for (int i = 0; i < 600; ++i) stats.Sample(.02f, .001f, out text);
+            StringAssert.StartsWith("50 FPS · 1% Low 50\nMemory ", text);
+            Assert.That(text.Split('\n').Length, Is.EqualTo(2));
+            Assert.That(text.Split('\n')[1], Does.Match(@"^Memory (N/A|<?[0-9]+([.,][0-9]+)? MiB)$"));
+        }
+
         [Test] public void UnavailableMemoryNeverMasqueradesAsZeroMiB() {
             foreach (var bytes in new[] { long.MinValue, -1L, 0L })
                 Assert.That(DebugStats.FormatMemory(bytes), Is.EqualTo("N/A"));
@@ -309,12 +328,14 @@ namespace RiseOn.Debug.Tests {
                 Assert.That(defaults.statsAnchor, Is.EqualTo(DebugAnchor.TopRight));
                 yield return null; yield return null;
                 DebugHost.PositionStats(label, defaults.statsAnchor, defaults.statsOffset, holder.layout.size);
-                foreach (string text in new[] { "60 FPS\nMemory N/A", "120 FPS\nMemory 1024 MiB", "9 FPS\nMemory 8 MiB" }) {
+                foreach (string text in new[] { "60 FPS · 1% Low -\nMemory N/A", "120 FPS · 1% Low 102\nMemory 1024 MiB", "9 FPS · 1% Low 6\nMemory 8 MiB" }) {
                     DebugHost.SetStatsText(label, text);
                     yield return null; yield return null;
                     Assert.That(holder.worldBound.xMax - label.worldBound.xMax, Is.EqualTo(4).Within(1));
                     Assert.That(label.worldBound.yMin - holder.worldBound.yMin, Is.EqualTo(4).Within(1));
-                    Assert.That(label.worldBound.width, Is.InRange(1f, 150f));
+                    Assert.That(label.worldBound.width, Is.InRange(1f, holder.worldBound.width - 4f));
+                    Assert.That(label.isElided, Is.False);
+                    Assert.That(label.text.Split('\n').Length, Is.EqualTo(2));
                     Assert.That(label.pickingMode, Is.EqualTo(PickingMode.Ignore));
                 }
             } finally { holder.RemoveFromHierarchy(); }
@@ -331,7 +352,7 @@ namespace RiseOn.Debug.Tests {
             Assert.That(stats.Sample(.125f, .25f, out var sample), Is.True);
             DebugHost.SetStatsText(label, sample);
             StringAssert.Contains("FPS", label.text);
-            StringAssert.StartsWith("8 FPS\nMemory ", label.text);
+            StringAssert.StartsWith("8 FPS · 1% Low -\nMemory ", label.text);
             Assert.That(label.text.Split('\n').Length, Is.EqualTo(2));
             Assert.That(label.style.visibility.keyword, Is.EqualTo(StyleKeyword.Null));
             Assert.That(label.pickingMode, Is.EqualTo(PickingMode.Ignore));

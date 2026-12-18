@@ -4,6 +4,15 @@ Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+### Changed
+
+- Prepare the Unity 6000.7 release with Odin Inspector 4.1 gated exclusively by `ODIN_INSPECTOR_4_1`.
+- Keep the two-line HUD as FPS with 1% Low and Memory, with a readable translucent surface, outline and shadow in both themes.
+
+## [5.0.8] - 2026-12-18
+
+- Unity 6000.7 package release with the Odin Inspector 4.1 gate.
+
 ## [3.2.1] - 2026-12-14
 
 - Improve statistics readability over bright or busy game backgrounds with a subtle transparent surface, white text, a dark outline and a small shadow in both light and dark themes.
@@ -42,7 +51,7 @@ Changes to `com.riseon.debug` according to [Keep a Changelog](https://keepachang
 
 ### Change
 
-- The integrated dev installs `com.riseon.utils` at least 5.1.3 to rename in settings (Preview/Refactor/Undo via CodeRename) to run the analysis process using GC workstation, without exceeding the 60 second limit on the first run.
+- The integrated dev installs `com.riseon.core` at least 5.1.3 to rename in settings (Preview/Refactor/Undo via CodeRename) to run the analysis process using GC workstation, without exceeding the 60 second limit on the first run.
 
 - The tester runs the PlayMode input fixture using the public Camera.Render and GameView; assertion still checks actual mouse and triple-tap operations via the Input System.
 

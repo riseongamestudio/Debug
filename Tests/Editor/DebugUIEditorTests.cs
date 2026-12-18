@@ -7,6 +7,48 @@ using UnityEngine.UIElements;
 
 namespace RiseOn.Debug.Tests {
     public class DebugUIEditorTests {
+        [TestCase(0, 210)]
+        [TestCase(1, 210)]
+        [TestCase(0, 390)]
+        [TestCase(1, 390)]
+        public void NamedStructureRowEditsInPlaceAndKeepsItsGrip(int depth, int width) {
+            var host = ScriptableObject.CreateInstance<TitleHost>();
+            try {
+                host.position = new Rect(90, 90, width, 120);
+                host.ShowUtility();
+                var selected = 0;
+                var changes = 0;
+                var label = "Alpha";
+                var item = DebugSettingsProvider.CreateNameRow(label, "identity", depth, () => selected++,
+                    (value, _) => { changes++; label = value; }, out var grip, out var field);
+                host.rootVisualElement.Add(item);
+                var paint = typeof(EditorWindow).GetMethod("RepaintImmediately", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+                Assert.That(paint, Is.Not.Null);
+                for (var i = 0; i < 4; i++) paint.Invoke(host, null);
+                Assert.That(field.isDelayed, Is.True);
+                Assert.That(field.label, Is.Null.Or.Empty);
+                Assert.That(field.value, Is.EqualTo("Alpha"));
+                Assert.That(field.worldBound.width, Is.GreaterThan(100));
+                Assert.That(field.worldBound.xMin, Is.GreaterThanOrEqualTo(grip.worldBound.xMax));
+                Assert.That(field.worldBound.xMax, Is.LessThanOrEqualTo(item.worldBound.xMax + 1));
+                Assert.That(field.worldBound.height, Is.LessThanOrEqualTo(item.worldBound.height + 1));
+                Assert.That(grip.worldBound.width, Is.GreaterThan(15));
+                field.Focus();
+                paint.Invoke(host, null);
+                Assert.That(selected, Is.Positive);
+                Assert.That(changes, Is.Zero);
+                field.value = "Beta";
+                Assert.That(changes, Is.EqualTo(1));
+                Assert.That(label, Is.EqualTo("Beta"));
+                Assert.That(item.name, Is.EqualTo("author:identity"));
+                Assert.That(field.name, Is.EqualTo("name:identity"));
+                Assert.That(item.Q<TextField>(), Is.SameAs(field));
+                Assert.That(item.Q<Button>(), Is.SameAs(grip));
+            } finally { if (host) host.Close(); }
+        }
+
+        private sealed class TitleHost : EditorWindow { }
+
         [Test] public void ThemeReadsEditorSkin() {
             Assert.That(DebugTheme.IsDark, Is.EqualTo(EditorGUIUtility.isProSkin));
         }

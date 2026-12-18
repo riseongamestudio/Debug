@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 using System.Linq;
 using LitMotion;
 using UnityEngine;
@@ -24,15 +25,20 @@ namespace RiseOn.Debug {
         }
         private UIDocument document;
         private PanelSettings panel;
-        private VisualElement safe, menu, bubble;
+        private VisualElement safe, menu, bubble, visibilityRail;
+        private Button visibilityToggle;
         private Label hud;
         private DebugStats stats;
         private bool initialized, menuOpen, capturing, captureReady, statsVisible, beforeMenu, beforeStats;
         private MotionHandle menuMotion, captureMotion, statsMotion;
+        private Coroutine menuLayoutWarmup;
+        internal bool MenuLayoutWarmupPending => menuLayoutWarmup != null;
         private Vector2 bubblePosition, pressPosition, pointerStart;
         private int dragPointer = -1, tapCount;
         private bool dragged, tapPressed, keyboardVisible;
         private bool startupCapture;
+        private bool bubbleVisible = true;
+        private bool globalHidden;
         private double lastTap;
         private Vector2 tapOrigin;
         private Rect lastSafe;
@@ -42,6 +48,9 @@ namespace RiseOn.Debug {
         internal bool IsCapturing => capturing;
         internal bool CaptureReady => captureReady;
         internal bool StatsVisible => statsVisible;
+        internal bool BubbleVisible => bubbleVisible;
+        internal bool UiHidden => globalHidden;
+        internal bool MenuReady => menu != null;
 
         internal static bool BeginCleanPresentation(VisualElement surface, DebugBuildType type, bool commands, bool console, bool performance) {
             if (type != DebugBuildType.Marketing || commands || console || performance) return false;
@@ -72,23 +81,32 @@ namespace RiseOn.Debug {
                 DebugSdk.IsEnabled(DebugFeature.Console), DebugSdk.IsEnabled(DebugFeature.Performance));
             if (startupCapture) capturing = captureReady = true;
             root.Add(safe);
-            var trigger = new DebugTrigger { name = "debug-bubble", tooltip = "Debug tools · Drag to move" };
+            var trigger = new DebugTrigger { name = "debug-bubble", tooltip = "Debug tools - Drag to move" };
             // Clickable delivers the original event for both pointer release and navigation.
             trigger.clickable.clickedWithEventInfo += evt => {
-                if (evt is NavigationSubmitEvent ? dragPointer < 0 : !dragged) ShowMenu(!menuOpen);
+                if (!globalHidden && !capturing && (evt is NavigationSubmitEvent ? dragPointer < 0 : !dragged)) ShowMenu(!menuOpen);
             };
             bubble = trigger;
-            bubble.AddToClassList("debug-bubble"); safe.Add(bubble);
+            bubble.AddToClassList("debug-trigger"); bubble.AddToClassList("debug-bubble"); safe.Add(bubble);
             var icon = new VisualElement { name = "debug-bubble-icon", pickingMode = PickingMode.Ignore };
             icon.AddToClassList("debug-bug");
             icon.generateVisualContent += DrawBug;
             bubble.Add(icon);
+            visibilityRail = new VisualElement { name = "debug-visibility-rail", pickingMode = PickingMode.Ignore };
+            visibilityRail.style.position = Position.Absolute;
+            visibilityToggle = new DebugTrigger { name = "debug-visibility-toggle", tooltip = "Hide UI" };
+            visibilityToggle.clicked += () => SetGlobalVisibility(globalHidden);
+            visibilityToggle.AddToClassList("debug-trigger");
+            visibilityToggle.Add(new DebugIcon(DebugIcon.Mark.Eye));
+            visibilityToggle.AddToClassList("debug-visibility-toggle"); visibilityRail.Add(visibilityToggle); safe.Add(visibilityRail);
+            visibilityRail.style.width = BubbleSize; visibilityRail.style.height = BubbleSize;
             hud = new Label { name = "debug-stats", pickingMode = PickingMode.Ignore }; hud.AddToClassList("debug-stats"); SetStatsText(hud, string.Empty); safe.Add(hud);
             hud.style.display = DisplayStyle.None; hud.style.opacity = 0;
             statsVisible = DebugSdk.BuildType is DebugBuildType.Tester && DebugSdk.IsEnabled(DebugFeature.Performance);
+            bubbleVisible = true;
             // Observe the press before Button consumes it with StopImmediatePropagation.
             bubble.RegisterCallback<PointerDownEvent>(e => {
-                if (dragPointer >= 0 || e.button != 0) return;
+                if (globalHidden || capturing || dragPointer >= 0 || e.button != 0) return;
                 dragPointer = e.pointerId; dragged = false; pressPosition = e.position; pointerStart = bubblePosition; bubble.CapturePointer(e.pointerId);
             }, TrickleDown.TrickleDown);
             void TrackBubble(Vector2 position) {
@@ -123,11 +141,16 @@ namespace RiseOn.Debug {
             }, TrickleDown.TrickleDown);
             bubble.RegisterCallback<PointerCancelEvent>(e => CancelBubble(e.pointerId), TrickleDown.TrickleDown);
             bubble.RegisterCallback<PointerCaptureOutEvent>(e => CancelBubble(e.pointerId), TrickleDown.TrickleDown);
+            // Target textures can have a different aspect ratio from Screen. Recompute once
+            // their runtime panel layout changes, without changing GameView or Screen state.
+            root.RegisterCallback<GeometryChangedEvent>(evt => {
+                if (evt.newRect.size != evt.oldRect.size) RefreshGeometry();
+            });
             safe.RegisterCallback<GeometryChangedEvent>(_ => RefreshGeometry());
             hud.RegisterCallback<GeometryChangedEvent>(evt => {
                 if (evt.newRect.size != evt.oldRect.size) RefreshGeometry();
             });
-            RefreshGeometry(); SetStats(statsVisible);
+            RefreshGeometry(); SetStats(statsVisible); SetBubbleVisible(bubbleVisible);
 
             static Vector2 ClampBubble(DebugHost context, Vector2 position) {
                 var span = context.BubbleSpan;
@@ -156,28 +179,35 @@ namespace RiseOn.Debug {
                 pen.MoveTo(new(x, y)); pen.LineTo(new(u, v));
             }
         }
-        private Vector2 BubbleSpan => new(Mathf.Max(0, safe.resolvedStyle.width - BubbleSize), Mathf.Max(0, safe.resolvedStyle.height - BubbleSize));
+        private float BubbleStackHeight => config.showVisibilityToggle ? BubbleSize * 2 + 4 : BubbleSize;
+        private Vector2 BubbleSpan => new(Mathf.Max(0, safe.resolvedStyle.width - BubbleSize), Mathf.Max(0, safe.resolvedStyle.height - BubbleStackHeight));
         internal static Vector2 Anchor(DebugAnchor anchor, Vector2 size, Vector2 item, Vector2 offset) {
             var column = (int)anchor % 3; var row = (int)anchor / 3;
             var span = Vector2.Max(Vector2.zero, size - item);
             return new Vector2(column is 0 ? offset.x : column is 1 ? span.x / 2 : span.x - offset.x, row is 0 ? offset.y : row is 1 ? span.y / 2 : span.y - offset.y);
         }
-        private void PositionBubble() { bubble.style.left = bubblePosition.x; bubble.style.top = bubblePosition.y; }
+        private void PositionBubble() { bubble.style.left = bubblePosition.x; bubble.style.top = bubblePosition.y; if (visibilityRail != null) { visibilityRail.style.left = bubblePosition.x; visibilityRail.style.top = bubblePosition.y + BubbleSize + 4; } }
         private void RefreshGeometry() {
             if (!initialized || document.rootVisualElement.panel == null) return;
-            var scale = document.rootVisualElement.resolvedStyle.width / Mathf.Max(1, Screen.width);
+            var target = panel.targetTexture;
+            bool offscreen = target != null;
+            var width = offscreen ? target.width : Screen.width;
+            var height = offscreen ? target.height : Screen.height;
+            var scale = document.rootVisualElement.resolvedStyle.width / Mathf.Max(1, width);
             if (!float.IsFinite(scale) || scale <= 0) scale = 1;
-            var area = Screen.safeArea;
-            safe.style.left = area.xMin * scale; safe.style.right = (Screen.width - area.xMax) * scale;
-            safe.style.top = (Screen.height - area.yMax) * scale; safe.style.bottom = area.yMin * scale;
-            var keyboardInset = TouchScreenKeyboard.visible ? Mathf.Max(area.yMin, TouchScreenKeyboard.area.yMax) : area.yMin;
+            // A texture has no device cutout or on-screen keyboard. Keep the native screen
+            // safe-area/keyboard path intact for the actual device panel.
+            var area = offscreen ? new Rect(0, 0, width, height) : Screen.safeArea;
+            safe.style.left = area.xMin * scale; safe.style.right = (width - area.xMax) * scale;
+            safe.style.top = (height - area.yMax) * scale; safe.style.bottom = area.yMin * scale;
+            var keyboardInset = !offscreen && TouchScreenKeyboard.visible ? Mathf.Max(area.yMin, TouchScreenKeyboard.area.yMax) : area.yMin;
             safe.style.bottom = keyboardInset * scale;
             var size = new Vector2(area.width * scale, Mathf.Max(0, area.yMax - keyboardInset) * scale);
-            var span = Vector2.Max(Vector2.zero, size - Vector2.one * BubbleSize);
-            if (dragPointer < 0) bubblePosition = DebugPrefs.Read(DebugPrefs.Key("bubble-dragged"), false) ? Vector2.Scale(span, new Vector2(DebugPrefs.Read(DebugPrefs.Key("bubble-x"), 0f), DebugPrefs.Read(DebugPrefs.Key("bubble-y"), 0f))) : Anchor(config.bubbleAnchor, size, Vector2.one * BubbleSize, config.bubbleOffset);
+            var span = Vector2.Max(Vector2.zero, size - new Vector2(BubbleSize, BubbleStackHeight));
+            if (dragPointer < 0) bubblePosition = DebugPrefs.Read(DebugPrefs.Key("bubble-dragged"), false) ? Vector2.Scale(span, new Vector2(DebugPrefs.Read(DebugPrefs.Key("bubble-x"), 0f), DebugPrefs.Read(DebugPrefs.Key("bubble-y"), 0f))) : Anchor(config.bubbleAnchor, size, new Vector2(BubbleSize, BubbleStackHeight), config.bubbleOffset);
             bubblePosition = new(Mathf.Clamp(bubblePosition.x, 0, span.x), Mathf.Clamp(bubblePosition.y, 0, span.y)); PositionBubble();
             PositionStats(hud, config.statsAnchor, config.statsOffset, size);
-            lastSafe = area; lastWidth = Screen.width; lastHeight = Screen.height;
+            lastSafe = Screen.safeArea; lastWidth = Screen.width; lastHeight = Screen.height;
             keyboardVisible = TouchScreenKeyboard.visible;
         }
         internal static void PositionStats(Label label, DebugAnchor anchor, Vector2 offset, Vector2 size) {
@@ -194,17 +224,94 @@ namespace RiseOn.Debug {
             label.style.bottom = bottom ? Mathf.Clamp(offset.y, 0, span.y) : new StyleLength(StyleKeyword.Auto);
         }
         internal void ResetPosition() { DebugPrefs.Write(DebugPrefs.Key("bubble-dragged"), false); RefreshGeometry(); }
+        internal void SetGlobalVisibility(bool visible) {
+            if (globalHidden == !visible) return;
+            globalHidden = !visible;
+            tapPressed = false; tapCount = 0; dragPointer = -1; dragged = true;
+            Release(safe); DismissPopups();
+            RefreshVisibility();
+            DebugToolsSdk.VisibilityChanged(visible); DebugToolsSdk.Changed();
+        }
+        internal void SetBubbleVisible(bool visible) { bubbleVisible = visible; RefreshVisibility(); }
+        private void RefreshVisibility() {
+            if (menuMotion.IsActive()) menuMotion.Cancel();
+            if (captureMotion.IsActive()) { captureMotion.Cancel(); captureReady = capturing; }
+            if (statsMotion.IsActive()) statsMotion.Cancel();
+            bool surface = !capturing;
+            safe.style.display = surface ? DisplayStyle.Flex : DisplayStyle.None;
+            safe.style.opacity = surface ? 1 : 0; safe.SetEnabled(surface); safe.pickingMode = PickingMode.Ignore;
+            bool bubbleOn = bubbleVisible && !menuOpen && !capturing && !globalHidden;
+            bubble.style.visibility = bubbleOn ? Visibility.Visible : Visibility.Hidden;
+            bubble.pickingMode = bubbleOn && !globalHidden ? PickingMode.Position : PickingMode.Ignore;
+            bubble.SetEnabled(bubbleOn && !globalHidden);
+            bool menuOn = menuOpen && !capturing && !globalHidden;
+            if (menu != null) {
+                menu.style.display = menuOn ? DisplayStyle.Flex : DisplayStyle.None; menu.style.opacity = menuOn ? 1 : 0;
+                menu.SetEnabled(menuOn && !globalHidden); menu.pickingMode = menuOn && !globalHidden ? PickingMode.Position : PickingMode.Ignore;
+            }
+            bool statsOn = statsVisible && !capturing && !globalHidden;
+            hud.style.display = statsOn ? DisplayStyle.Flex : DisplayStyle.None; hud.style.opacity = statsOn ? 1 : 0;
+            hud.SetEnabled(false); hud.pickingMode = PickingMode.Ignore;
+            if (!statsOn) { stats?.Dispose(); stats = null; } else stats ??= new DebugStats();
+            bool toggleOn = config.showVisibilityToggle && surface && !startupCapture;
+            visibilityRail.style.display = toggleOn ? DisplayStyle.Flex : DisplayStyle.None;
+            visibilityRail.pickingMode = PickingMode.Ignore; visibilityRail.SetEnabled(toggleOn);
+            visibilityToggle.pickingMode = toggleOn ? PickingMode.Position : PickingMode.Ignore; visibilityToggle.SetEnabled(toggleOn);
+            visibilityToggle.style.opacity = globalHidden ? 0 : 1;
+            visibilityToggle.tooltip = globalHidden ? "Show UI" : "Hide UI";
+            visibilityToggle.Q<DebugIcon>().Shape = globalHidden ? DebugIcon.Mark.EyeOff : DebugIcon.Mark.Eye;
+            visibilityToggle.Q<DebugIcon>().MarkDirtyRepaint();
+        }
+        private void Start() { if (!startupCapture) PrewarmMenu(); }
+        internal void PrewarmMenu() {
+            if (menu != null) return;
+            menu = DebugMenu.Render(config.layout, false);
+            // A display:none tree never gets its first panel layout/text measurement.
+            // Resolve that work once, invisibly and disabled, before the first open.
+            menu.style.visibility = Visibility.Hidden;
+            menu.style.display = DisplayStyle.Flex; menu.style.opacity = 0;
+            menu.pickingMode = PickingMode.Ignore; menu.SetEnabled(false);
+            safe.Add(menu);
+            menuLayoutWarmup = StartCoroutine(WarmMenuLayout(menu));
+        }
+        private IEnumerator WarmMenuLayout(VisualElement cached) {
+            // Geometry callbacks can change the narrow/short classes after the first
+            // layout. Wait for two consecutive measured sizes, with a hard bound for
+            // unattached/hidden panels. No recurring scheduler or hidden render pass.
+            Vector2 previous = default;
+            for (var frame = 0; frame < 8; ++frame) {
+                yield return null;
+                var size = cached.layout.size;
+                bool measured = cached.panel != null && float.IsFinite(size.x) && float.IsFinite(size.y)
+                    && size.x > 0 && size.y > 0;
+                if (measured && size == previous) break;
+                previous = measured ? size : default;
+            }
+            menuLayoutWarmup = null;
+            if (menu != cached || menuOpen) yield break;
+            // Hidden layout does not invoke generateVisualContent. Prepare retained
+            // icon vectors now, without showing/enabling controls or moving focus.
+            if (cached.panel != null && cached.layout.width > 0 && cached.layout.height > 0)
+                foreach (var icon in cached.Query<DebugIcon>().ToList()) icon.PrewarmGeometry();
+            cached.style.display = DisplayStyle.None;
+            cached.style.visibility = StyleKeyword.Null;
+        }
+        private void FinishMenuLayoutWarmup() {
+            if (menuLayoutWarmup != null) { StopCoroutine(menuLayoutWarmup); menuLayoutWarmup = null; }
+            if (menu != null) menu.style.visibility = StyleKeyword.Null;
+        }
         internal void ShowMenu(bool open) {
+            if (globalHidden) return;
             if (capturing && open) Capture(false);
             if (menuOpen == open) return;
             if (!open) DismissPopups();
             menuOpen = open;
-            if (open && menu == null) { menu = DebugMenu.Render(config.layout, false); safe.Add(menu); menu.style.opacity = 0; }
+            if (open) { PrewarmMenu(); FinishMenuLayoutWarmup(); }
             // The trigger may straddle any edge of the menu after a drag.
             // Keep its layout, but remove it from rendering and picking through the entire fade.
             if (open) bubble.style.visibility = Visibility.Hidden;
             Animate(menu, open, ref menuMotion, () => {
-                if (!menuOpen && !capturing) bubble.style.visibility = Visibility.Visible;
+                if (!globalHidden && !menuOpen && !capturing && bubbleVisible) { bubble.style.visibility = Visibility.Visible; bubble.pickingMode = PickingMode.Position; bubble.SetEnabled(true); }
             });
             DebugToolsSdk.Changed();
         }
@@ -250,10 +357,7 @@ namespace RiseOn.Debug {
         }
         internal void SetStats(bool visible) {
             statsVisible = visible && DebugSdk.IsEnabled(DebugFeature.Performance);
-            var show = statsVisible && !capturing;
-            if (!show) { stats?.Dispose(); stats = null; }
-            else stats ??= new DebugStats();
-            Animate(hud, show, ref statsMotion, () => { });
+            RefreshVisibility();
         }
         internal void Capture(bool active) {
             if (capturing == active) return;
@@ -266,7 +370,7 @@ namespace RiseOn.Debug {
             if (!active) {
                 if (menu != null) { menu.style.display = beforeMenu ? DisplayStyle.Flex : DisplayStyle.None; menu.style.opacity = 1; menu.SetEnabled(beforeMenu); menu.pickingMode = beforeMenu ? PickingMode.Position : PickingMode.Ignore; }
                 menuOpen = beforeMenu;
-                bubble.style.visibility = menuOpen ? Visibility.Hidden : Visibility.Visible;
+                RefreshVisibility();
             }
             DebugToolsSdk.Changed();
         }
@@ -276,7 +380,7 @@ namespace RiseOn.Debug {
             if (lastSafe != Screen.safeArea || lastWidth != Screen.width || lastHeight != Screen.height || TouchScreenKeyboard.visible || keyboardVisible) RefreshGeometry();
             if (stats != null && stats.Sample(Time.unscaledDeltaTime, config.statsInterval, out var text)) { SetStatsText(hud, text); RefreshGeometry(); }
             // A clean Marketing launch can only be restored by an explicit SDK call.
-            if (startupCapture) return;
+            if (startupCapture || globalHidden) return;
             if (Touchscreen.current != null) {
                 var touch = Touchscreen.current.primaryTouch;
                 Gesture(this, touch.press.wasPressedThisFrame, touch.press.wasReleasedThisFrame, touch.position.ReadValue());
@@ -297,6 +401,19 @@ namespace RiseOn.Debug {
         }
 
         private void OnApplicationPause(bool paused) { if (paused) { if (initialized) DismissPopups(); tapPressed = false; tapCount = 0; Release(safe); stats?.Dispose(); stats = null; } else if (initialized) { SetStats(statsVisible); RefreshGeometry(); } }
-        private void OnDestroy() { if (initialized && document != null) DismissPopups(); if (menuMotion.IsActive()) menuMotion.Cancel(); if (captureMotion.IsActive()) captureMotion.Cancel(); if (statsMotion.IsActive()) statsMotion.Cancel(); stats?.Dispose(); if (panel != null) Destroy(panel); if (DebugToolsSdk.host == this) { DebugToolsSdk.host = null; DebugLogs.Reset(); } }
+        private void OnDestroy() {
+            FinishMenuLayoutWarmup();
+            if (globalHidden) {
+                globalHidden = false;
+                try { DebugToolsSdk.VisibilityChanged(true); }
+                catch (Exception error) { UnityEngine.Debug.LogException(error); }
+            }
+            if (initialized && document != null) DismissPopups();
+            if (menuMotion.IsActive()) menuMotion.Cancel();
+            if (captureMotion.IsActive()) captureMotion.Cancel();
+            if (statsMotion.IsActive()) statsMotion.Cancel();
+            stats?.Dispose(); if (panel != null) Destroy(panel);
+            if (DebugToolsSdk.host == this) { DebugToolsSdk.host = null; DebugLogs.Reset(); }
+        }
     }
 }

@@ -43,7 +43,9 @@ namespace RiseOn.Debug {
         }
     }
     [Serializable] internal sealed class DebugToolsConfig {
+        internal const string SortingOrderIssue = "Debug sorting order must be 20000–29999.";
         public DebugLayout layout = new();
+        public bool showVisibilityToggle = true;
         public int sortingOrder = 25000;
         public DebugAnchor bubbleAnchor = DebugAnchor.MiddleLeft;
         public DebugAnchor statsAnchor = DebugAnchor.TopRight;
@@ -60,7 +62,7 @@ namespace RiseOn.Debug {
         [HideInInspector] public StyleSheet style;
         internal string[] Validate() {
             var issues = new List<string>(layout.Validate());
-            if (sortingOrder < 20000 || sortingOrder > 29999) issues.Add("Debug sorting order must be 20000–29999.");
+            if (sortingOrder < 20000 || sortingOrder > 29999) issues.Add(SortingOrderIssue);
             if (logEntries < 1 || logTextBytes < 128 || logEntryBytes < 64 || logEntryBytes > logTextBytes) issues.Add("Log entries/text/per-entry budgets are invalid.");
             if (!float.IsFinite(statsInterval) || statsInterval <= 0) issues.Add("Stats interval must be positive and finite.");
             if (gestureTaps < 2 || !float.IsFinite(gestureInterval) || gestureInterval <= 0 || !float.IsFinite(gestureSize) || gestureSize <= 0) issues.Add("Recovery gesture requires at least two taps, positive interval and size.");

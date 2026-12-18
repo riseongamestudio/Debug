@@ -86,28 +86,58 @@
 .debug-console-workspace { flex-grow: 1; flex-shrink: 1; min-height: 0; min-width: 0; }
 .debug-console-inspector { flex-shrink: 0; min-height: 0; min-width: 0; }
 .debug-console-side .debug-console-workspace { flex-direction: row; }
-.debug-console-side .debug-console-inspector { flex-basis: 55%; flex-grow: 0; flex-shrink: 1; margin-right: 8px; }
-.debug-console-actions { flex-wrap: nowrap; }
+.debug-console-side .debug-console-inspector { flex-basis: 52%; flex-grow: 0; flex-shrink: 1; margin-right: 6px; }
+.debug-console-actions { flex-wrap: nowrap; margin: 4px 0 0; padding-top: 4px; border-top-width: 1px; border-top-color: var(--debug-divider); }
 .debug-console-actions > Button { flex-basis: 0; }
-.debug-console-side .debug-search { flex-direction: column; align-items: stretch; }
-.debug-console-side .debug-search > .unity-base-field__label { width: auto; margin-bottom: 4px; }
-.debug-console-side .debug-console-filters { flex-direction: column; align-items: stretch; }
-.debug-console-side .debug-console-filters > .debug-field { flex-direction: column; align-items: stretch; }
-.debug-console-side .debug-console-filters > .debug-field > .unity-base-field__label { width: auto; margin-bottom: 4px; }
-.debug-console-side .debug-console-filters > .unity-toggle { flex-direction: row; align-items: center; }
-.debug-console-filters { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; align-items: center; }
-.debug-console-filters > .debug-field { flex-grow: 1; }
-.debug-console-filters > .debug-field > .unity-base-field__label { width: auto; margin-right: 8px; }
-.debug-console .debug-log-list { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; }
-.debug-log-row { height: 44px; padding: 10px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left-width: 2px; border-left-color: transparent; }
-.debug-log-warning { border-left-color: var(--debug-warning); }
-.debug-log-error { border-left-color: var(--debug-error); }
+.debug-log-tools, .debug-console-filters { flex-direction: row; flex-shrink: 0; align-items: center; margin-bottom: 4px; }
+.debug-log-tools > .debug-search { min-width: 0; flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
+.debug-log-tools > .debug-search > .unity-base-field__input { min-height: 40px; }
+.debug-theme .debug-log-tools > Button, .debug-theme .debug-console-filters > Button { flex-shrink: 0; min-width: 40px; min-height: 40px; height: 40px; margin: 0 0 0 4px; padding: 0; border-radius: 6px; border-width: 1px; border-color: transparent; background-color: transparent; }
+.debug-theme .debug-log-tools > Button { width: 40px; }
+.debug-theme .debug-console-filters > .debug-log-counter { flex-grow: 1; flex-basis: 0; flex-direction: row; flex-shrink: 1; min-width: 0; border-color: var(--debug-divider); }
+.debug-log-counter > Label { font-size: 12px; min-width: 0; margin: 0 1px; padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -unity-font-style: bold; }
+.debug-theme .debug-console-filters .debug-field { width: 32%; padding: 0; min-height: 40px; }
+.debug-theme .debug-console-filters .debug-field > .unity-base-field__label { display: none; }
+.debug-theme .debug-console-filters .debug-field > .unity-base-field__input { min-height: 40px; margin: 0; padding: 0 4px; border-radius: 6px; }
+.debug-console-side .debug-log-tools, .debug-console-side .debug-console-filters { flex-wrap: wrap; }
+.debug-console-side .debug-log-tools > .debug-search, .debug-console-side .debug-console-filters .debug-field { width: 100%; flex-basis: 100%; }
+.debug-theme .debug-log-tools > Button:hover, .debug-theme .debug-console-filters > Button:hover { background-color: var(--debug-hover); }
+.debug-theme .debug-console .debug-log-tools .debug-log-on, .debug-theme .debug-console .debug-console-filters .debug-log-on { background-color: var(--debug-accent); border-color: var(--debug-accent); color: var(--debug-on-accent); }
+.debug-theme .debug-console .debug-log-info > .debug-icon, .debug-theme .debug-console .debug-log-row > .debug-icon { color: var(--debug-muted); }
+.debug-theme .debug-console .debug-log-warning > .debug-icon { color: var(--debug-warning); }
+.debug-theme .debug-console .debug-log-error > .debug-icon { color: var(--debug-error); }
+.debug-theme .debug-console .debug-log-on > .debug-icon, .debug-theme .debug-console .debug-log-on > Label { color: var(--debug-on-accent); }
+.debug-console .debug-log-list { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; min-width: 0; }
+.debug-log-row { height: 48px; flex-direction: row; align-items: center; padding: 0 5px; min-width: 0; }
+.debug-log-alt { background-color: var(--debug-control); }
+.debug-log-body { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; padding: 0 5px; }
+.debug-log-message, .debug-log-time, .debug-log-count { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; padding: 0; }
+.debug-log-message { font-size: 13px; }
+.debug-theme .debug-console .debug-log-time { margin-top: 2px; font-size: 10px; color: var(--debug-muted); }
+.debug-theme .debug-console .debug-log-count { flex-shrink: 0; font-size: 11px; -unity-font-style: bold; padding: 2px 5px; border-radius: 8px; background-color: var(--debug-divider); }
+.debug-theme .debug-console .debug-log-row.unity-collection-view__item--selected,
+.debug-theme .debug-console .debug-log-row:checked,
+.debug-theme .debug-console .unity-collection-view__item--selected .debug-log-row { background-color: var(--debug-accent); }
+.debug-theme .debug-console .debug-log-row.unity-collection-view__item--selected > .debug-icon,
+.debug-theme .debug-console .debug-log-row.unity-collection-view__item--selected Label,
+.debug-theme .debug-console .debug-log-row:checked > .debug-icon,
+.debug-theme .debug-console .debug-log-row:checked Label,
+.debug-theme .debug-console .unity-collection-view__item--selected .debug-log-row > .debug-icon, .debug-theme .debug-console .unity-collection-view__item--selected .debug-log-row Label { color: var(--debug-on-accent); }
+.debug-theme .debug-console .unity-collection-view__item--selected .debug-log-count { background-color: rgba(0, 0, 0, 0.18); }
+.debug-console .debug-empty { -unity-text-align: middle-center; margin-top: 8px; }
 .debug-console-details { flex-shrink: 0; margin: 0; }
+.debug-console .debug-detail { height: 128px; font-size: 12px; white-space: normal; }
+.debug-console .debug-detail .unity-base-text-field__input, .debug-console .debug-detail TextElement { white-space: normal; min-width: 0; }
+.debug-theme .debug-console .debug-log-counter > .debug-icon { width: 18px; height: 18px; margin-right: 4px; }
+.debug-theme .debug-console .debug-log-tools > Button:active > .debug-icon,
+.debug-theme .debug-console .debug-console-filters > Button:active > .debug-icon,
+.debug-theme .debug-console .debug-console-filters > Button:active > Label { color: var(--debug-on-accent); }
 .debug-short .debug-detail { height: 72px; }
 .debug-short .debug-header { min-height: 40px; }
 .debug-short .debug-tabs { margin-top: 0; margin-bottom: 0; }
-.debug-bubble { position: absolute; justify-content: center; align-items: center; width: 34px; height: 34px; min-width: 34px; min-height: 34px; flex-shrink: 0; margin: 0; padding: 0; border-radius: 7px; border-width: 2px; }
-.debug-theme .debug-stats { position: absolute; max-width: 100%; margin: 0; background-color: rgba(0, 0, 0, 0.08); color: white; padding: 3px 6px; border-radius: 5px; font-size: 11px; -unity-text-align: middle-right; white-space: nowrap; overflow: hidden; -unity-text-outline-color: rgba(0, 0, 0, 0.85); -unity-text-outline-width: 1px; text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.9); }
+.debug-bubble { position: absolute; }
+.debug-theme .debug-trigger { justify-content: center; align-items: center; width: 34px; height: 34px; min-width: 34px; min-height: 34px; flex-shrink: 0; margin: 0; padding: 0; border-radius: 7px; border-width: 2px; }
+.debug-theme .debug-stats { position: absolute; max-width: 100%; margin: 0; background-color: rgba(0, 0, 0, 0.24); color: white; padding: 3px 6px; border-radius: 5px; font-size: 11px; -unity-font-style: bold; -unity-text-align: middle-right; white-space: nowrap; overflow: hidden; -unity-text-outline-color: rgba(0, 0, 0, 0.85); -unity-text-outline-width: 0.5px; text-shadow: 0px 1.5px 0.5px rgba(0, 0, 0, 0.95); }
 .debug-theme .selected { background-color: var(--debug-accent); }
 
 .debug-theme { color: var(--debug-text); }
@@ -119,7 +149,7 @@
 .debug-theme Label, .debug-theme TextElement, .debug-theme .unity-base-dropdown__label { color: var(--debug-text); }
 .debug-theme .unity-base-dropdown__checkmark, .debug-theme .unity-toggle__checkmark, .debug-theme .unity-foldout__toggle > .unity-toggle__input > .unity-toggle__checkmark, .debug-theme .unity-base-popup-field__arrow { -unity-background-image-tint-color: var(--debug-text); }
 .debug-theme .unity-base-text-field__input { --unity-cursor-color: var(--debug-text); --unity-selection-color: var(--debug-accent); }
-.debug-theme .debug-bubble { background-color: rgb(21, 32, 46); border-color: rgb(232, 248, 255); color: rgb(120, 241, 211); }
+.debug-theme .debug-trigger { background-color: rgb(21, 32, 46); border-color: rgb(232, 248, 255); color: rgb(120, 241, 211); }
 .debug-theme .selected { color: var(--debug-on-accent); }
 .debug-theme .unity-base-dropdown__item:hover:enabled > .unity-base-dropdown__label { color: var(--debug-text); }
 .debug-theme .unity-base-dropdown__item:hover:enabled > .unity-base-dropdown__checkmark, .debug-theme .unity-scroller__low-button, .debug-theme .unity-scroller__high-button { -unity-background-image-tint-color: var(--debug-text); }
@@ -143,8 +173,6 @@
 .debug-theme .debug-menu .debug-tool-rail .unity-base-slider__dragger, .debug-theme .debug-menu .debug-tab-rail .unity-base-slider__dragger, .debug-theme .debug-log-list .unity-base-slider__dragger { background-color: var(--debug-border); border-radius: 3px; border-width: 0; }
 .debug-menu .debug-tool-rail .unity-base-slider__dragger { width: 5px; min-width: 5px; }
 .debug-menu .debug-tab-rail .unity-base-slider__dragger { height: 3px; min-height: 3px; }
-.debug-theme .debug-log-list .unity-collection-view__item--selected { background-color: var(--debug-accent); }
-.debug-theme .debug-log-list .unity-collection-view__item--selected .debug-log-row { color: var(--debug-on-accent); }
 .debug-theme .unity-base-dropdown__item { min-height: 42px; height: auto; padding: 6px 8px; }
 .debug-theme .unity-base-dropdown__item .unity-base-dropdown__label { white-space: normal; min-width: 0; flex-shrink: 1; }
 /* Constrain the scroll content itself so long options get a finite wrapping width. */
@@ -158,7 +186,6 @@
 .debug-theme .debug-console .unity-scroller--vertical { width: 9px; min-width: 9px; margin: 0 0 0 3px; }
 .debug-theme .debug-console .unity-base-slider__tracker { border-width: 0; background-color: transparent; }
 .debug-theme .debug-console .unity-scroller--vertical .unity-base-slider__dragger { width: 5px; min-width: 5px; background-color: var(--debug-border); border-radius: 3px; border-width: 0; }
-.debug-theme .debug-console .debug-log-row { -unity-text-align: middle-left; padding-top: 0; padding-bottom: 0; }
 .debug-theme .debug-tab-edge { display: none; position: absolute; top: 0; bottom: 0; margin: 0; padding: 0; background-color: var(--debug-surface); color: var(--debug-muted); align-items: center; justify-content: center; overflow: hidden; }
 .debug-theme .debug-control-hint { min-width: 0; flex-shrink: 1; flex-basis: 0; flex-grow: 8; color: var(--debug-muted); -unity-text-align: middle-right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 6px; font-size: 12px; }
 .debug-theme .debug-icon { width: 24px; height: 24px; flex-shrink: 0; margin: 0; padding: 0; }
@@ -174,7 +201,14 @@
 .debug-theme .debug-icon-button:active { background-color: var(--debug-accent); color: var(--debug-on-accent); }
 .debug-theme .debug-icon-button.debug-quiet:focus { border-color: var(--debug-accent); }
 .debug-theme .debug-icon-button.debug-pinned:focus { border-color: var(--debug-on-accent); }
-.debug-theme .debug-bubble > .debug-bug { width: 20px; height: 20px; flex-shrink: 0; align-self: center; color: rgb(120, 241, 211); }
-.debug-theme .debug-bubble:hover { background-color: rgb(36, 54, 72); border-color: white; }
-.debug-theme .debug-bubble:focus { border-color: rgb(120, 241, 211); }
-.debug-theme .debug-bubble:active { background-color: rgb(13, 24, 36); border-color: rgb(120, 241, 211); }
+.debug-theme .debug-trigger > .debug-bug { width: 20px; height: 20px; flex-shrink: 0; align-self: center; }
+.debug-theme .debug-trigger > .debug-bug, .debug-theme .debug-trigger > .debug-icon { color: rgb(120, 241, 211); }
+.debug-theme .debug-trigger:hover { background-color: rgb(36, 54, 72); border-color: white; }
+.debug-theme .debug-trigger:focus { border-color: rgb(120, 241, 211); }
+.debug-theme .debug-trigger:active { background-color: rgb(13, 24, 36); border-color: rgb(120, 241, 211); }
+
+.debug-theme.debug-light .debug-trigger { background-color: var(--debug-surface); border-color: var(--debug-border); color: var(--debug-text); }
+.debug-theme.debug-light .debug-trigger > .debug-bug, .debug-theme.debug-light .debug-trigger > .debug-icon { color: var(--debug-text); }
+.debug-theme.debug-light .debug-trigger:hover { background-color: var(--debug-hover); border-color: var(--debug-accent); }
+.debug-theme.debug-light .debug-trigger:focus { border-color: var(--debug-accent); }
+.debug-theme.debug-light .debug-trigger:active { background-color: var(--debug-control); border-color: var(--debug-accent); }

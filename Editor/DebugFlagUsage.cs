@@ -2,14 +2,14 @@
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using UnityEditor;
 
 namespace RiseOn.Debug.Editor {
     internal static class DebugFlagUsage {
         internal static string[] Paths(int[] ids = null) {
             var scripts = MonoImporter.GetAllRuntimeMonoScripts().Where(script => script.GetClass() != null && typeof(DebugFlagActivator).IsAssignableFrom(script.GetClass())).Select(script => AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(script))).ToArray();
-            return AssetFindUtils.Paths("t:Prefab").Concat(AssetFindUtils.Paths("t:Scene")).Distinct().Where(path => {
+            return AssetFindUtility.Paths("t:Prefab").Concat(AssetFindUtility.Paths("t:Scene")).Distinct().Where(path => {
                 if (!path.StartsWith("Assets/", StringComparison.Ordinal)) return false;
                 var text = File.ReadAllText(path);
                 if (!text.StartsWith("%YAML", StringComparison.Ordinal)) throw new InvalidOperationException("Use Force Text serialization before checking Debug flag usages: " + path);

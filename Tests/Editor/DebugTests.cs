@@ -4,8 +4,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using RiseOn.Debug.Editor;
-using RiseOn.Propositions;
-using RiseOn.Serializables;
+using RiseOn.Proposition;
+using RiseOn.Serialization;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -165,6 +165,6 @@ namespace RiseOn.Debug.Tests {
             Set(formula, "connective", connective); Set(formula, "operands", list); return formula;
         }
         private static void Set(object target, string name, object value) { target.GetType().GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(target, value); }
-        [Serializable] private sealed class RuntimeLeaf : Proposition { public override bool Evaluate() { throw new Exception("Never execute runtime propositions"); } }
+        [Serializable] private sealed class RuntimeLeaf : global::RiseOn.Proposition.Proposition { public override bool Evaluate() { throw new Exception("Never execute runtime propositions"); } }
     }
 }

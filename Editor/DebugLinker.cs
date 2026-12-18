@@ -65,7 +65,8 @@ namespace RiseOn.Debug.Editor {
 
         private static bool IsInitializer(CustomAttribute attribute) {
             if (attribute.AttributeType.FullName != "UnityEngine.RuntimeInitializeOnLoadMethodAttribute" ||
-                attribute.AttributeType.Scope.Name != "UnityEngine.CoreModule" || attribute.Constructor.Parameters.Count != 1 ||
+                (attribute.AttributeType.Scope.Name != "UnityEngine.CoreModule" && attribute.AttributeType.Scope.Name != "UnityEngine.ScriptingModule") ||
+                attribute.Constructor.Parameters.Count != 1 ||
                 attribute.Constructor.Parameters[0].ParameterType.FullName != "UnityEngine.RuntimeInitializeLoadType") return false;
             // The enum is serialized as Int32 after the custom-attribute prolog.
             // Reading the blob avoids resolving player references through the Editor.

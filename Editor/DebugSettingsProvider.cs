@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using Sirenix.OdinInspector;
 using Sirenix.OdinInspector.Editor;
 using Sirenix.Utilities.Editor;
@@ -27,11 +27,11 @@ namespace RiseOn.Debug.Editor {
         private static string catalogSearch = "";
         private static int previewWidth = 360, previewHeight = 600;
         private static Vector4 previewInsets = new(0, 24, 0, 16);
-        private static bool restoreNameFocus;
+        private static string restoreNameFocus;
         private static string layoutHash, entrySnapshot;
         private static bool reloading, drawn;
         [InitializeOnLoadMethod] private static void WatchReload() { AssemblyReloadEvents.beforeAssemblyReload += () => reloading = true; }
-        [MenuItem("RiseOn/Debug")]
+        [MenuItem("RiseOn/Debug", priority = 1000)]
         internal static void Open() { SettingsService.OpenProjectSettings(Page); }
         [SettingsProvider]
         private static SettingsProvider Create() {
@@ -80,25 +80,26 @@ namespace RiseOn.Debug.Editor {
                     return;
                 }
                 DrawIssues(settings);
-                if (error != null) HelpBoxUtils.Draw(error, MessageType.Error);
+                if (error != null) HelpBoxUtility.Draw(error, MessageType.Error);
                 var applied = DebugCompiler.IsApplied(settings);
                 var compiled = applied && DebugCompiled.ConfigHash == settings.Hash() && DebugSdk.BuildType == DebugPlaySettings.instance.selection;
                 var busy = EditorApplication.isCompiling || EditorApplication.isPlayingOrWillChangePlaymode;
-                if (HelpBoxUtils.Draw(EditorApplication.isCompiling ? "Compiling; wait before Play." : compiled ? "Applied and compiled." : applied ? "Applied; waiting for compilation." : "Unapplied flags or tools.", compiled && !busy ? MessageType.Info : MessageType.Warning,
+                if (HelpBoxUtility.Draw(EditorApplication.isCompiling ? "Compiling; wait before Play." : compiled ? "Applied and compiled." : applied ? "Applied; waiting for compilation." : "Unapplied flags or tools.", compiled && !busy ? MessageType.Info : MessageType.Warning,
                     new GUIContent(DebugApply.Label, (applied ? "" : DebugCompiler.UnappliedReason(settings) + "\n") + "Generate all build types and save tool settings. Scripts change only through Refactor."), !busy && !compiled))
                     ConfirmOwned(settings, DebugApply.Label, "Generate flags for all build types and save tool settings?\nScripts change only through Refactor.", DebugApply.Label, () => DebugCompiler.Apply(settings));
-                using (new EditorGUI.DisabledScope(busy)) ChoiceFieldUtils.Enum(new GUIContent("Play type", "Saved in UserSettings. Player builds choose their own type. Wait for compilation before Play."), DebugPlaySettings.instance.selection, picked => Run(() => DebugPlaySettings.instance.Select(picked)), false);
+                using (new EditorGUI.DisabledScope(busy)) ChoiceFieldUtility.Enum(new GUIContent("Play type", "Saved in UserSettings. Player builds choose their own type. Wait for compilation before Play."), DebugPlaySettings.instance.selection, picked => Run(() => DebugPlaySettings.instance.Select(picked)), false);
                 var root = tree.Begin(settings);
-                using (var section = Section.Foldout("RiseOn.Debug.Flags", "Debug flags", "Keys and compile-time Propositions. Only build type leaves are accepted.", buttons: 1, padded: false, onFold: (open, alt) => { if (alt) Section.SetExpandedRecursively(root.Children["flags"], open); })) {
+                using (var section = Section.Foldout("RiseOn.Debug.Flags", "Debug flags", "Keys and compile-time Propositions. Only build type leaves are accepted.", buttons: 1, padded: false, onFold: (open, alt) => { if (alt) Section.SetExpandedRecursively(root.Children["flags"], open); }, showArrow: root.Children["flags"].Children.Count > 0)) {
                     var flags = root.Children["flags"];
                     var resolver = (IOrderedCollectionResolver)flags.ChildResolver;
                     SectionRows.AddButton<int>(section, 0, "flag", null, _ => {
                         var key = "NewFlag"; var suffix = 1;
                         while (settings.flags.Any(flag => flag.key == key)) key = "NewFlag" + suffix++;
                         resolver.QueueAdd(new object[] { new DebugFlag { key = key } });
+                        SessionState.SetBool("RiseOn.Debug.Flags", true);
                     });
                     if (section.Open) {
-                        flagRows.Draw(flags.Children.Count, i => flags.Children[i].Draw(null), "No Debug flags", (from, to) => {
+                        flagRows.Draw(flags.Children.Count, i => DrawFlagRow(flags.Children[i]), "No Debug flags", (from, to) => {
                             var flag = settings.flags[from]; resolver.QueueRemoveAt(from); resolver.QueueInsertAt(to, new object[] { flag });
                         }, i => Run(() => {
                             var flag = settings.flags[i];
@@ -107,22 +108,10 @@ namespace RiseOn.Debug.Editor {
                                 if (!settings.flags.Contains(flag) || FlagRemovalMessage(flag) != disclosure) throw new InvalidOperationException("Flag selection or affected usages changed. Review removal again.");
                                 Undo.RecordObject(settings, "Remove Debug flag"); settings.flags.Remove(flag); EditorUtility.SetDirty(settings); DeferredSave.Request(settings); tree.Dispose();
                             });
-                        }), "Remove Debug flag");
-                        foreach (var flag in settings.flags) {
-                            var values = new List<string>();
-                            foreach (var type in new[] { DebugBuildType.Final, DebugBuildType.Tester, DebugBuildType.Marketing }) {
-                                try { values.Add(type + ": " + DebugFlagCompiler.Translate(flag.condition, type).Result); } catch (Exception) { values.Add(type + ": invalid tree"); }
-                            }
-                            var summary = string.Join("  ·  ", values);
-                            var key = new GUIContent(flag.key, "Stable ID: " + flag.id);
-                            if (EditorGUIUtility.currentViewWidth < 560 || EditorStyles.label.CalcSize(key).x > EditorGUIUtility.labelWidth - 8) {
-                                EditorGUILayout.LabelField(key, EditorStyles.wordWrappedLabel);
-                                EditorGUILayout.LabelField(summary, EditorStyles.wordWrappedMiniLabel);
-                            } else EditorGUILayout.LabelField(key, new GUIContent(summary, summary), Section.CutLabel);
-                        }
+                        }), "Remove Debug flag", marksFirstRow: true);
                         var renames = DebugCompiler.Renames(settings);
                         if (renames.Count > 0) {
-                            HelpBoxUtils.Draw("Preview renames before selecting " + DebugApply.Label + ". Refactor edits only the callers you reviewed.", MessageType.Info);
+                            HelpBoxUtility.Draw("Preview renames before selecting " + DebugApply.Label + ". Refactor edits only the callers you reviewed.", MessageType.Info);
                             if (GUILayout.Button("Preview renames")) Run(() => {
                                 flagPlan = CodeRename.Preview(typeof(DebugFlags), renames);
                                 keyPlan = CodeRename.Preview(typeof(DebugFlagKey), renames);
@@ -172,19 +161,19 @@ namespace RiseOn.Debug.Editor {
                         tools.Children["logEntries"].Draw(new GUIContent("Log entries", "RiseOn trial budget: 500, not a vendor recommendation; old entries are dropped."));
                         tools.Children["logTextBytes"].Draw(new GUIContent("Text bytes", "RiseOn trial budget: 1 MiB for UTF-16 text across stored and pending entries; excludes object overhead."));
                         tools.Children["logEntryBytes"].Draw(new GUIContent("Bytes per entry", "Trial limit 8 KiB, message and stack combined; longer entries are clipped."));
-                        tools.Children["statsInterval"].Draw(new GUIContent("Stats interval", "Trial sampling at 4 Hz. FPS is frames/unscaled time, interval is not CPU/GPU timing. Device overhead remains to measure."));
+                        tools.Children["statsInterval"].Draw(new GUIContent("Stats interval", "Seconds between HUD updates. 1% Low uses up to 600 recent unscaled frame times."));
                     }
                 }
                 using (var section = Section.Foldout("RiseOn.Debug.Overlay", "Overlay", "Set the Debug button and statistics separately inside the safe area. Offsets apply to the anchored edges.", onFold: (open, alt) => { if (alt) Section.SetExpandedRecursively(root.Children["tools"], open); })) {
                     if (section.Open) {
                         var tools = root.Children["tools"];
-                        foreach (var name in new[] { "sortingOrder", "bubbleAnchor", "bubbleOffset", "statsAnchor", "statsOffset", "gestureTaps", "gestureInterval", "gestureSize" }) tools.Children[name].Draw();
+                        foreach (var name in new[] { "sortingOrder", "showVisibilityToggle", "bubbleAnchor", "bubbleOffset", "statsAnchor", "statsOffset", "gestureTaps", "gestureInterval", "gestureSize" }) tools.Children[name].Draw();
                     }
                 }
                 ScrollToField(root, settings, bottomSurface); tree.End();
                 using (var section = Section.Foldout("RiseOn.Debug.Details", "Advanced details", open: false)) {
                     if (section.Open) {
-                        HelpBoxUtils.Draw("Player builds choose their own type; CLI defaults to Final. Play type is local to this machine. Revert restores authoring only, including after Refactor.", MessageType.Info);
+                        HelpBoxUtility.Draw("Player builds choose their own type; CLI defaults to Final. Play type is local to this machine. Revert restores authoring only, including after Refactor.", MessageType.Info);
                         EditorGUILayout.SelectableLabel("-riseonBuildType Final|Tester|Marketing", GUILayout.Height(EditorGUIUtility.singleLineHeight));
                         if (File.Exists(DebugCompiler.Snapshot) && GUILayout.Button("Revert authoring edits")) ConfirmOwned(settings, "Revert authoring edits", "Restore applied flags and tool settings?\nRefactored scripts stay as edited.", "Revert authoring edits", () => DebugCompiler.Revert(settings));
                         if (File.Exists(DebugCompiler.SharedInput) && GUILayout.Button("Generated input")) AssetDatabase.OpenAsset(AssetDatabase.LoadMainAssetAtPath(DebugCompiler.SharedInput));
@@ -219,9 +208,9 @@ namespace RiseOn.Debug.Editor {
                     else { label.style.flexGrow = 1; label.style.flexBasis = 0; }
                     return label;
                 }
-                var restoreInspectorName = restoreNameFocus; restoreNameFocus = false;
+                var restoreId = restoreNameFocus; restoreNameFocus = null;
                 IMGUIContainer inspector = null;
-                var navigationItems = new List<(Button button, string id)>();
+                var navigationItems = new List<(VisualElement button, string id)>();
                 var columns = new VisualElement(); columns.style.flexDirection = FlexDirection.Row; authoring.Add(columns);
                 var treePane = new VisualElement(); treePane.style.flexGrow = 1; treePane.style.minWidth = 0; treePane.style.flexBasis = 240; columns.Add(treePane);
                 var treeHeader = new VisualElement(); treeHeader.style.flexDirection = FlexDirection.Row; treeHeader.style.height = 24; treePane.Add(treeHeader);
@@ -229,11 +218,15 @@ namespace RiseOn.Debug.Editor {
                 treeHeader.Add(new Button(() => Edit("Add Debug tab", () => { var tab = new DebugTab(); layout.tabs.Add(tab); Select(tab.id); })) { text = "Add tab" });
                 var navigation = new ScrollView(); navigation.style.maxHeight = 220; navigation.style.minWidth = 0; treePane.Add(navigation);
                 foreach (var tab in layout.tabs) {
-                    var tabItem = Item(tab.label, tab.id, 0, () => Select(tab.id)); DragSource(tabItem, tab.id, "Tab");
+                    var tabItem = NamedItem(tab.label, tab.id, 0, "Tab", () => Select(tab.id), value => {
+                        if (layout.tabs.Contains(tab)) tab.label = value;
+                    });
                     DropTarget(tabItem, id => { var moving = layout.tabs.FirstOrDefault(t => t.id == id); if (moving != null) Edit("Order Debug tabs", () => Reorder(layout.tabs, moving, tab)); }, "Tab");
                     DropTarget(tabItem, key => Edit("Place Debug element", () => Place(layout, tab, key)));
                     foreach (var group in tab.groups) {
-                        var groupItem = Item(group.label, group.id, 1, () => Select(tab.id, group.id)); DragSource(groupItem, group.id, "Group");
+                        var groupItem = NamedItem(group.label, group.id, 1, "Group", () => Select(tab.id, group.id), value => {
+                            if (layout.tabs.Contains(tab) && tab.groups.Contains(group)) group.label = value;
+                        });
                         DropTarget(groupItem, id => { var moving = tab.groups.FirstOrDefault(g => g.id == id); if (moving != null) Edit("Order Debug groups", () => Reorder(tab.groups, moving, group)); }, "Group");
                         DropTarget(groupItem, key => Edit("Place Debug element", () => { if (group.rows.Count == 0) group.rows.Add(new DebugRow()); layout.Move(key, group.rows[0]); }));
                         foreach (var row in group.rows) {
@@ -261,18 +254,6 @@ namespace RiseOn.Debug.Editor {
                             if (Section.IconButton(GUILayoutUtility.GetRect(22, 20, GUILayout.Width(22)), SdfIconType.ArrowUp, "Move " + kind + " up")) Order(-1);
                         using (new EditorGUI.DisabledScope(index >= count - 1))
                             if (Section.IconButton(GUILayoutUtility.GetRect(22, 20, GUILayout.Width(22)), SdfIconType.ArrowDown, "Move " + kind + " down")) Order(1);
-                    }
-                    if (row == null) {
-                        var original = group?.label ?? tab.label;
-                        EditorGUI.BeginChangeCheck();
-                        var keepFocus = GUI.GetNameOfFocusedControl() == "Debug.Menu.Name" && Event.current.isKey && Event.current.keyCode is KeyCode.Return or KeyCode.KeypadEnter;
-                        GUI.SetNextControlName("Debug.Menu.Name");
-                        var oldLabelWidth = EditorGUIUtility.labelWidth;
-                        string renamed;
-                        try { EditorGUIUtility.labelWidth = 48; renamed = EditorGUILayout.DelayedTextField(new GUIContent("Name"), original); }
-                        finally { EditorGUIUtility.labelWidth = oldLabelWidth; }
-                        if (EditorGUI.EndChangeCheck()) { restoreNameFocus = keepFocus; Edit("Rename Debug " + kind, () => { if (group != null) group.label = renamed; else tab.label = renamed; }); }
-                        if (restoreInspectorName && Event.current.type == EventType.Repaint) { inspector.Focus(); EditorGUI.FocusTextInControl("Debug.Menu.Name"); restoreInspectorName = false; }
                     }
                     using var actions = new EditorGUILayout.HorizontalScope();
                     if (row == null && GUILayout.Button(group == null ? "Add group" : "Add row")) Edit("Add Debug " + (group == null ? "group" : "row"), () => {
@@ -317,9 +298,9 @@ namespace RiseOn.Debug.Editor {
                     var message = "Orphan: " + (old == null ? orphan : old.label + " · " + old.source + "\n" + orphan);
                     var choices = catalog.Where(e => !placed.Contains(e.Key)).ToArray(); var selected = 0;
                     authoring.Add(new IMGUIContainer(() => {
-                        HelpBoxUtils.Draw(message, MessageType.Warning);
+                        HelpBoxUtility.Draw(message, MessageType.Warning);
                         if (choices.Length > 0) {
-                            ChoiceFieldUtils.Value(new GUIContent("Reattach to"), choices.Select((e, i) => (e.Label + " · " + e.Category, i)).ToArray(), selected, value => selected = value);
+                            ChoiceFieldUtility.Value(new GUIContent("Reattach to"), choices.Select((e, i) => (e.Label + " · " + e.Category, i)).ToArray(), selected, value => selected = value);
                             if (GUILayout.Button("Reattach")) Edit("Reattach Debug element", () => { var row = layout.tabs.SelectMany(t => t.groups).SelectMany(g => g.rows).First(r => r.elements.Contains(orphan)); var index = row.elements.IndexOf(orphan); row.elements.Remove(orphan); layout.Move(choices[selected].Key, row, index); });
                         }
                         if (GUILayout.Button("Remove orphan")) ConfirmOwned(settings, "Remove Debug orphan", message + "\nRemove this saved placement?", "Remove orphan", () => Edit("Remove Debug orphan", () => layout.Move(orphan, null)));
@@ -395,10 +376,25 @@ namespace RiseOn.Debug.Editor {
                     foreach (var item in navigationItems) Highlight(item.button, item.id, false);
                     inspector?.MarkDirtyRepaint();
                 }
-                void Highlight(Button item, string id, bool over) {
+                void Highlight(VisualElement item, string id, bool over) {
                     var selected = id == (selectedRow ?? selectedGroup ?? selectedTab);
                     item.style.backgroundColor = selected ? active : over ? hover : Color.clear;
                     item.style.unityFontStyleAndWeight = selected || item.ClassListContains("author-tab") ? FontStyle.Bold : FontStyle.Normal;
+                }
+                VisualElement NamedItem(string label, string id, int depth, string kind, Action select, Action<string> rename) {
+                    var item = CreateNameRow(label, id, depth, select, (value, keepFocus) => {
+                        if (navigation.panel == null || builder == null || !builder.Contains(navigation)) return;
+                        restoreNameFocus = keepFocus ? id : null;
+                        Edit("Rename Debug " + kind, () => rename(value));
+                    }, out var grip, out var field);
+                    DragSource(grip, id, kind);
+                    if (depth == 0) item.AddToClassList("author-tab");
+                    Highlight(item, id, false);
+                    item.RegisterCallback<PointerEnterEvent>(_ => Highlight(item, id, true));
+                    item.RegisterCallback<PointerLeaveEvent>(_ => Highlight(item, id, false));
+                    navigationItems.Add((item, id)); navigation.Add(item);
+                    if (restoreId == id) field.schedule.Execute(() => { if (field.panel != null) field.Focus(); });
+                    return item;
                 }
                 Button Item(string label, string id, int depth, Action select) {
                     var item = new Button(select) { name = "author:" + id, text = label, tooltip = label + "\nID: " + id + "\nDrag to reorder within its parent, or drop a declaration here." };
@@ -446,6 +442,68 @@ namespace RiseOn.Debug.Editor {
             }
         }
 
+        // Keep text selection independent of the pointer gesture that reorders a tab or group.
+        internal static VisualElement CreateNameRow(string label, string id, int depth, Action select,
+            Action<string, bool> rename, out Button grip, out TextField field) {
+            var item = new VisualElement { name = "author:" + id };
+            item.style.flexDirection = FlexDirection.Row;
+            item.style.height = 23; item.style.flexShrink = 0; item.style.alignItems = Align.Center;
+            item.style.paddingLeft = 2 + depth * 16;
+            grip = new Button(select) { text = "≡", tooltip = "Select or drag to reorder" };
+            grip.style.width = 20; grip.style.height = 20; grip.style.flexShrink = 0;
+            grip.style.marginLeft = grip.style.marginRight = 0;
+            grip.style.paddingLeft = grip.style.paddingRight = 0;
+            item.Add(grip);
+            field = new TextField { name = "name:" + id, isDelayed = true, tooltip = "ID: " + id };
+            field.SetValueWithoutNotify(label ?? "");
+            field.style.minWidth = 0; field.style.flexGrow = 1; field.style.flexBasis = 0;
+            field.RegisterCallback<FocusInEvent>(_ => select());
+            var commitByKeyboard = false;
+            field.RegisterCallback<KeyDownEvent>(e => commitByKeyboard = e.keyCode is KeyCode.Return or KeyCode.KeypadEnter, TrickleDown.TrickleDown);
+            field.RegisterCallback<KeyUpEvent>(_ => commitByKeyboard = false);
+            field.RegisterValueChangedCallback(e => { if (e.newValue != e.previousValue) rename(e.newValue, commitByKeyboard); });
+            item.Add(field);
+            return item;
+        }
+
+        private static void DrawFlagRow(InspectorProperty row) {
+            var key = row.Children[nameof(DebugFlag.key)];
+            using var item = Section.Foldout(row, "", titleField: key, listItem: true);
+            if (focusPath != null && focusPath == key.UnityPropertyPath && SettingsFocus.Asset == entryOwner &&
+                topSurface != null && Event.current.type == EventType.Repaint) {
+                ScrollTo(item.Bar.position, topSurface);
+                focusPath = null;
+            }
+            if (!item.Open) return;
+            // Draw the original Odin property to preserve the filtered proposition picker and Undo.
+            var previous = GUIHelper.ActualLabelWidth;
+            try {
+                EditorGUIUtility.labelWidth = Mathf.Clamp(Mathf.Round(EditorGUIUtility.labelWidth * .4f), 48, 84);
+                row.Children[nameof(DebugFlag.condition)].Draw(null);
+            } finally { GUIHelper.ActualLabelWidth = previous; }
+
+            // Use this property's identity even while a reorder is queued. Reserve one line on every event.
+            var line = EditorGUILayout.GetControlRect(false, EditorGUIUtility.singleLineHeight);
+            if (Event.current.type != EventType.Repaint || row.ValueEntry.WeakSmartValue is not DebugFlag flag) return;
+            var identity = flag.key + "\nStable ID: " + flag.id;
+            var unit = Mathf.Floor(Mathf.Min(line.width, 320) / 10);
+            DrawStatus(DebugBuildType.Final, "F", 0, 3);
+            DrawStatus(DebugBuildType.Tester, "T", 3, 3);
+            DrawStatus(DebugBuildType.Marketing, "M", 6, 4);
+
+            void DrawStatus(DebugBuildType type, string abbreviation, int start, int span) {
+                bool? enabled;
+                try { enabled = DebugFlagCompiler.Translate(flag.condition, type).Result; }
+                catch (Exception) { enabled = null; }
+                var state = enabled switch { true => "on", false => "off", _ => "invalid" };
+                var style = enabled == false ? EditorStyles.miniLabel : EditorStyles.miniBoldLabel;
+                var cell = new Rect(line.x + start * unit, line.y, span * unit, line.height);
+                var content = new GUIContent(type + " " + state, identity + "\n" + type + ": " + (enabled.HasValue ? state : "invalid tree"));
+                if (style.CalcSize(content).x > cell.width) content.text = abbreviation + " " + state;
+                GUI.Label(cell, content, style);
+            }
+        }
+
         internal static string BeginVisit(DebugProjectSettings settings) {
             TrackOwner(settings);
             // A new visit starts from its current authoring, including edits retained by Cancel.
@@ -456,7 +514,7 @@ namespace RiseOn.Debug.Editor {
             if (entryOwner == settings) return;
             entryOwner = settings; entrySnapshot = settings == null ? null : EditorJsonUtility.ToJson(settings);
             flagPlan = keyPlan = null; planFiles = null; planHash = null;
-            restoreNameFocus = false;
+            restoreNameFocus = null;
             error = null;
             selectedTab = selectedGroup = selectedRow = null; layoutHash = null;
         }
@@ -471,7 +529,7 @@ namespace RiseOn.Debug.Editor {
                 var path = IssuePath(settings, message);
                 if (path != null) {
                     new SettingsIssue(BuildTarget.NoTarget, true, message, message == "Flag IDs must be positive and unique." ? "Review flags" : "Edit", () => {
-                        var section = path.StartsWith("flags", StringComparison.Ordinal) ? "Flags" : path is "tools.sortingOrder" or "tools.gestureTaps" or "tools.gestureInterval" or "tools.gestureSize" or "tools.bubbleAnchor" or "tools.statsAnchor" or "tools.bubbleOffset" or "tools.statsOffset" ? "Overlay" : "Tools";
+                        var section = path.StartsWith("flags", StringComparison.Ordinal) ? "Flags" : path is "tools.showVisibilityToggle" or "tools.sortingOrder" or "tools.gestureTaps" or "tools.gestureInterval" or "tools.gestureSize" or "tools.bubbleAnchor" or "tools.statsAnchor" or "tools.bubbleOffset" or "tools.statsOffset" ? "Overlay" : "Tools";
                         SessionState.SetBool("RiseOn.Debug." + section, true);
                         focusPath = path; SettingsFocus.Request(settings, path);
                     }).Draw();
@@ -500,7 +558,7 @@ namespace RiseOn.Debug.Editor {
             }
             var tools = settings.tools;
             return message switch {
-                "Debug sorting order must be 20000–29999." => "tools.sortingOrder",
+                DebugToolsConfig.SortingOrderIssue => "tools.sortingOrder",
                 "Log entries/text/per-entry budgets are invalid." => tools.logEntries < 1 ? "tools.logEntries" : tools.logTextBytes < 128 ? "tools.logTextBytes" : "tools.logEntryBytes",
                 "Stats interval must be positive and finite." => "tools.statsInterval",
                 "Recovery gesture requires at least two taps, positive interval and size." => tools.gestureTaps < 2 ? "tools.gestureTaps" : !float.IsFinite(tools.gestureInterval) || tools.gestureInterval <= 0 ? "tools.gestureInterval" : "tools.gestureSize",
@@ -514,12 +572,16 @@ namespace RiseOn.Debug.Editor {
             if (focusPath.StartsWith("flags", StringComparison.Ordinal) != (surface == topSurface)) return;
             var property = root.Tree.GetPropertyAtUnityPath(focusPath);
             if (property == null || property.LastDrawnValueRect.height <= 0) return;
-            var local = pageScroll.contentContainer.WorldToLocal(surface.LocalToWorld(property.LastDrawnValueRect.position));
-            pageScroll.verticalScroller.value = Mathf.Max(0, local.y - 32);
+            ScrollTo(property.LastDrawnValueRect.position, surface);
             focusPath = null;
         }
 
-        private static void Refresh() { layoutHash = null; builder?.MarkDirtyRepaint(); if (Event.current != null) RepaintUtils.Request(); }
+        private static void ScrollTo(Vector2 position, IMGUIContainer surface) {
+            var local = pageScroll.contentContainer.WorldToLocal(surface.LocalToWorld(position));
+            pageScroll.verticalScroller.value = Mathf.Max(0, local.y - 32);
+        }
+
+        private static void Refresh() { layoutHash = null; builder?.MarkDirtyRepaint(); if (Event.current != null) RepaintUtility.Request(); }
         private static void Run(Action action) {
             try { action(); error = null; Refresh(); }
             catch (Exception exception) { error = exception.Message; }
