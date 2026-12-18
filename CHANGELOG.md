@@ -12,7 +12,7 @@
 
 ## [5.0.8] - 2026-12-18
 
-- Update the package Odin Inspector gate to `ODIN_INSPECTOR_4_1` for Unity 6000.7.
+- Update the package Odin Inspector gate to `ODIN_INSPECTOR_4_1_4_1_1` for Unity 6000.7.
 
 ## [5.0.7] - 2026-12-18
 
