@@ -2,13 +2,16 @@
 
 ## [Unreleased]
 
-- Publish this patch with the full UPM tooling commit 1640fe3.
+## [5.0.15] - 2026-12-20
 
-- Publish the corrected package version for the immutable release tag.
-
-- Publish this patch with the corrected UPM release workflow pin.
-
-- Publish the Odin Inspector 4 gate migration with the refreshed release tooling pin.
+- Publish the Unity 6.7 Debug package with the corrected immutable release
+  metadata and UPM tooling pin.
+- Consume the served Core 8.0.19 and Serialization 5.0.13 dependency closure.
+- Keep the two-line performance HUD contract: FPS and rolling 1% Low on the
+  first line, Memory in MiB or `N/A` on the second line, with readable light
+  and dark theme composition.
+- Keep the typed CLI/build validation, cache invalidation, and
+  `ODIN_INSPECTOR_4_1` assembly gates from `origin/main`.
 
 ## [5.0.8] - 2026-12-18
 
