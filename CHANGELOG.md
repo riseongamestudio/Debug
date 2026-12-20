@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [5.0.17] - 2026-12-20
+
+- Require Core 8.0.21 so serialized CLI previews preserve unknown file hashes during Apply.
+
 ## [5.0.16] - 2026-12-20
 
 - Add typed, headless settings creation and command catalog preview/generation actions through the official Core AI CLI.
