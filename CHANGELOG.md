@@ -1,6 +1,10 @@
 # Change history
 
-## [Unreleased]`r`n`r`n- Require the `ODIN_INSPECTOR_4_1` symbol for Odin-dependent assemblies on Unity 6000.7.`r`n
+## [Unreleased]
+
+- Require the `ODIN_INSPECTOR_4_1` symbol for Odin-dependent assemblies on Unity 6000.7.
+
+
 ## [5.0.17] - 2026-12-20
 
 - Require Core 8.0.21 so serialized CLI previews preserve unknown file hashes during Apply.
