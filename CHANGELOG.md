@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [5.0.16] - 2026-12-20
+
+- Add typed, headless settings creation and command catalog preview/generation actions through the official Core AI CLI.
+- Reject stale authoring, command declarations, local checkpoint/output edits and modified plans before writes; unchanged inputs return noOp.
+- Keep flag renames/removals in the production refactor workflow and preserve noninteractive settings creation and compiler generation.
+
 ## [5.0.15] - 2026-12-20
 
 - Publish the Unity 6.7 Debug package with the corrected immutable release

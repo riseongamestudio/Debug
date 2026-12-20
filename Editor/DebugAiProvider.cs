@@ -7,7 +7,14 @@ using UnityEditor;
 namespace RiseOn.Debug.Editor {
     [InitializeOnLoad]
     internal static class DebugAiRegistration {
-        static DebugAiRegistration() { ProviderRegistry.Register(new DebugIssueProvider()); }
+        static DebugAiRegistration() {
+            Revision.RegisterContext("debug.authoring", DebugSetupBackend.AuthoringState);
+            var actions = new List<ICoreAction>();
+            ProviderRegistry.Register<EmptyActionInput>(new DebugSetupAction(DebugSetupAction.Create), actions);
+            ProviderRegistry.Register<EmptyActionInput>(new DebugSetupAction(DebugSetupAction.PreviewCatalog), actions);
+            ProviderRegistry.Register<EmptyActionInput>(new DebugSetupAction(DebugSetupAction.ApplyCatalog), actions);
+            ProviderRegistry.Register(new DebugIssueProvider(), actions.ToArray());
+        }
     }
 
     internal sealed class DebugIssueProvider : IIssueProvider {
