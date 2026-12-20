@@ -16,8 +16,8 @@ namespace RiseOn.Debug.Editor {
         internal const string SharedInput = "Assets/RiseOn/Debug/Generated/Debug.RiseOnDebugGenerator.additionalfile";
         internal const string LocalInput = "Assets/RiseOn/Debug/Generated/Local/DebugPlay.RiseOnDebugGenerator.additionalfile";
         internal const string Snapshot = "UserSettings/RiseOnDebugSnapshot.json";
-        private const string ThemePath = "Assets/RiseOn/Debug/DebugTheme.tss";
-        private const string PanelPath = "Assets/RiseOn/Debug/DebugPanel.asset";
+        internal const string ThemePath = "Assets/RiseOn/Debug/DebugTheme.tss";
+        internal const string PanelPath = "Assets/RiseOn/Debug/DebugPanel.asset";
         static DebugCompiler() {
             DebugToolsSdk.editorConfig = () => { Validate(); return DebugProjectSettings.Find().tools; };
             EditorApplication.playModeStateChanged += state => {
@@ -36,8 +36,7 @@ namespace RiseOn.Debug.Editor {
         }
         internal static void Apply(DebugProjectSettings settings) {
             Undo.RecordObject(settings, DebugApply.Label);
-            foreach (var element in DebugCatalog.Elements) settings.tools.layout.Remember(element.Key, element.Label, element.Source, element.Category);
-            foreach (var flag in settings.flags) if (flag.id is 0) flag.id = settings.nextId++;
+            PrepareAuthoring(settings);
             var issues = Issues(settings); if (issues.Length > 0) throw new InvalidOperationException(string.Join("\n", issues));
             ValidateDeletedFlags(settings);
             Directory.CreateDirectory(Path.GetDirectoryName(SharedInput));
@@ -79,6 +78,10 @@ namespace RiseOn.Debug.Editor {
         internal static string UnappliedReason(DebugProjectSettings settings) {
             if (settings != null && settings.tools.layout.appliedVersion is 0 && File.Exists(SharedInput)) return DebugApply.OlderSettings;
             return "Debug authoring, catalog or generated input has unapplied changes. " + DebugApply.Required;
+        }
+        internal static void PrepareAuthoring(DebugProjectSettings settings) {
+            foreach (var element in DebugCatalog.Elements) settings.tools.layout.Remember(element.Key, element.Label, element.Source, element.Category);
+            foreach (var flag in settings.flags) if (flag.id is 0) flag.id = settings.nextId++;
         }
         private static string BuildInput(DebugProjectSettings settings) {
             var text = new StringBuilder("V|1\nH|" + settings.Hash() + "\nT|1|" + settings.tester.Bits + "\nT|2|" + settings.marketing.Bits + "\n");

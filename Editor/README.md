@@ -18,4 +18,26 @@ Reattach maps an orphan's saved position to an unplaced declaration. Remove orph
 
 Debug validates its configuration, arguments, symbols, assets, proposition trees and deleted usages. SDK owners verify installation; the game owns distribution, signing and uploads. Debug does not write CI stamps or inspect Final payloads.
 
+## Headless Core AI CLI
+
+The `debug` issue provider registers three typed actions with an empty JSON object (`{}`) input schema:
+
+```text
+debug.settings.create
+debug.catalog.preview
+debug.catalog.apply
+```
+
+| Operation | Behavior |
+| --- | --- |
+| Settings creation | Creates the authored settings asset through `DebugProjectSettings.Create`; existing project settings return `noOp`. |
+| Catalog preview | Lists the output paths that **Apply flags and tools** would generate. Executing the preview action stays read-only. |
+| Catalog generation | Executes **Apply flags and tools** through the production `DebugCompiler` entry point, then saves the settings asset. |
+
+Use Core action discovery and its preview/execute transaction. Mutation actions require a request ID and the reviewed revision. Input fields such as `force` are rejected. Plans bind unsaved settings and referenced panel/style/theme edits, the current generated command declarations, Play selection, output bytes, metadata and the local authoring checkpoint. A changed revision or modified output list returns `stalePlan` before writing. Review a fresh preview after editing.
+
+Preview uses a temporary settings copy; it never allocates IDs on the authored asset, remembers commands on that asset, selects objects or opens settings/progress/confirmation UI. Generation lists the settings asset, shared/local compiler inputs, local ignore file, authoring snapshot, any new panel/theme and imported Unity metadata. Asset serialization has no predicted after-hash; execution reads back hashes after the production compiler finishes. An unchanged valid setup returns `noOp` without writing the snapshot or requesting compilation. Creation does not require compilation; a changed catalog does.
+
+Stop Play before mutation. Existing flag renames/removals require the production refactor workflow before the headless catalog actions; they are refused before interactive caller analysis. Duplicate settings owners and occupied creation paths are rejected. The CLI does not rewrite caller scripts or discard authored edits.
+
 [About README](../README.md)

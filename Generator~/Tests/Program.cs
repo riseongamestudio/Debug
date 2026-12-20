@@ -40,6 +40,7 @@ namespace RiseOn.Debug {
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
 
         static void RunChecks() {
+            SetupActionChecks.Run();
             ApplyContractChecks.Run("Debug", new[] { "Apply flags and tools" });
             Good("private static void A() {}", "[DebugAction(\"A\")]");
             Good("private static DebugResult A(int i,bool b,float f,string s,Mode m) => default; enum Mode { A,B }", "[DebugAction(\"A\")]");
