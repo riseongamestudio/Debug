@@ -1,16 +1,16 @@
 {
   "name": "com.riseon.debug",
-  "version": "5.0.16",
+  "version": "5.0.17",
   "displayName": "RiseOn Debug",
   "description": "Build types, compile-time flags, and typed developer tools for Unity",
   "unity": "6000.7",
   "unityRelease": "0f1",
-  "documentationUrl": "https://github.com/riseongamestudio/Debug/blob/v5.0.16/README.md",
+  "documentationUrl": "https://github.com/riseongamestudio/Debug/blob/v5.0.17/README.md",
   "author": {
     "name": "RiseOn"
   },
   "dependencies": {
-    "com.riseon.core": "8.0.19",
+    "com.riseon.core": "8.0.21",
     "com.riseon.proposition": "4.0.4",
     "com.riseon.serialization": "5.0.13",
     "com.unity.nuget.mono-cecil": "1.11.6",
