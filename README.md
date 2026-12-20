@@ -22,12 +22,12 @@ Build type selection, compile-time flags, and typed developer tools for Unity. P
 
 <!-- riseon:self-install -->
 ```json
-{"dependencies":{"com.riseon.debug": "5.0.13"}}
+{"dependencies":{"com.riseon.debug": "5.0.14"}}
 ```
 <!-- /riseon:self-install -->
 
 Git: `https://github.com/riseongamestudio/Debug.git`  
-Local: `"com.riseon.debug": "5.0.13"`.
+Local: `"com.riseon.debug": "5.0.14"`.
 
 ## Overview
 
