@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [5.0.20] - 2026-12-21
+
+- Keep tool searches and option editors visible above the mobile keyboard. Preserve live filters on Back and stop polling from replacing text during editing.
+- Dismiss the Debug keyboard when closing the menu. Hide the visibility button while the sheet is open and explain how to leave Capture.
+- Reset cached pins and forms with Debug preferences. Keep the Stats HUD switch in sync with SDK changes.
+- Protect slider labels and log rows on short screens. Show one empty message for filtered logs and let testers copy the exported file path.
+
 ## [5.0.19] - 2026-12-21
 
 - Keep the live log filter when Android Back dismisses the keyboard, including when the search was cleared.

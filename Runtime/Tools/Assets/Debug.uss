@@ -63,9 +63,10 @@
 .debug-field > .unity-base-field__label { min-width: 0; width: 112px; flex-shrink: 0; white-space: normal; }
 .debug-field > .unity-base-field__input { min-width: 0; flex-grow: 1; }
 .debug-field > .unity-base-text-field__input, .debug-field > .unity-base-popup-field__input { min-height: 36px; padding: 4px 8px; border-radius: 5px; }
-.debug-narrow .debug-field-stacked { flex-direction: column; align-items: stretch; }
+.debug-narrow .debug-field-stacked { flex-direction: column; align-items: stretch; min-height: 68px; flex-shrink: 0; }
 .debug-narrow .debug-field-stacked > .unity-base-field__label { width: auto; margin-bottom: 4px; }
 .debug-narrow .debug-field-stacked > .unity-base-field__input { min-height: 36px; }
+.debug-field .unity-base-popup-field__text { min-width: 0; flex-shrink: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .debug-value { min-width: 0; min-height: 44px; padding: 10px 0; white-space: normal; }
 .debug-hint, .debug-empty { color: var(--debug-muted); font-size: 11px; white-space: normal; }
 .debug-hint { flex-shrink: 0; margin: 4px 0; }
@@ -99,8 +100,8 @@
 .debug-theme .debug-console-filters .debug-field { width: 32%; padding: 0; min-height: 40px; }
 .debug-theme .debug-console-filters .debug-field > .unity-base-field__label { display: none; }
 .debug-theme .debug-console-filters .debug-field > .unity-base-field__input { min-height: 40px; margin: 0; padding: 0 4px; border-radius: 6px; }
-.debug-console-side .debug-log-tools, .debug-console-side .debug-console-filters { flex-wrap: wrap; }
-.debug-console-side .debug-log-tools > .debug-search, .debug-console-side .debug-console-filters .debug-field { width: 100%; flex-basis: 100%; }
+.debug-wrap-filters .debug-log-tools, .debug-wrap-filters .debug-console-filters { flex-wrap: wrap; }
+.debug-wrap-filters .debug-log-tools > .debug-search, .debug-wrap-filters .debug-console-filters .debug-field { width: 100%; flex-basis: 100%; }
 .debug-theme .debug-log-tools > Button:hover, .debug-theme .debug-console-filters > Button:hover { background-color: var(--debug-hover); }
 .debug-theme .debug-console .debug-log-tools .debug-log-on, .debug-theme .debug-console .debug-console-filters .debug-log-on { background-color: var(--debug-accent); border-color: var(--debug-accent); color: var(--debug-on-accent); }
 .debug-theme .debug-console .debug-log-info > .debug-icon, .debug-theme .debug-console .debug-log-row > .debug-icon { color: var(--debug-muted); }
@@ -132,7 +133,7 @@
 .debug-theme .debug-console .debug-log-tools > Button:active > .debug-icon,
 .debug-theme .debug-console .debug-console-filters > Button:active > .debug-icon,
 .debug-theme .debug-console .debug-console-filters > Button:active > Label { color: var(--debug-on-accent); }
-.debug-short .debug-detail { height: 72px; }
+.debug-short .debug-detail, .debug-compact-details .debug-detail { height: 72px; }
 .debug-menu.debug-log-typing { top: 8px; padding-top: 4px; padding-bottom: 4px; }
 .debug-log-typing .debug-tabs, .debug-log-typing .debug-header, .debug-log-typing .debug-console-actions,
 .debug-log-typing .debug-console-filters, .debug-log-typing .debug-log-tools > #debug-log-follow,
@@ -140,6 +141,12 @@
 .debug-log-typing .debug-log-done { display: flex; }
 .debug-log-typing .debug-console-inspector { flex-grow: 0; flex-shrink: 0; }
 .debug-log-typing .debug-log-tools > .debug-search { flex-basis: 0; flex-grow: 1; }
+.debug-menu.debug-tool-typing { top: 8px; padding-top: 4px; padding-bottom: 4px; }
+.debug-tool-typing .debug-tabs, .debug-tool-typing .debug-header .debug-title,
+.debug-tool-typing .debug-header .debug-control-hint { display: none; }
+.debug-menu.debug-tool-typing > .debug-header { position: absolute; right: 8px; top: 4px; min-height: 40px; }
+.debug-menu.debug-tool-typing > #debug-tool-search { margin-right: 44px; }
+.debug-menu.debug-option-typing > .debug-header { position: relative; top: 0; right: 0; align-self: flex-end; }
 .debug-short .debug-header { min-height: 40px; }
 .debug-short .debug-tabs { margin-top: 0; margin-bottom: 0; }
 .debug-bubble { position: absolute; }
@@ -187,6 +194,7 @@
 .debug-theme .unity-base-dropdown__item { width: 100%; max-width: 100%; min-width: 0; }
 .debug-theme .unity-base-dropdown__item > Label { flex-grow: 1; flex-basis: 0; min-width: 0; white-space: normal; }
 .debug-theme .debug-field-stacked > .unity-base-field__label { max-width: 100%; white-space: normal; flex-shrink: 1; }
+.debug-theme .debug-narrow .debug-field-stacked > .unity-base-field__label { min-height: 20px; flex-shrink: 0; }
 .debug-theme .debug-tool-heading > .debug-tool-main { max-width: 100%; flex-basis: 0; flex-grow: 1; flex-shrink: 1; min-width: 0; }
 .debug-theme .debug-console .unity-scroller__low-button,
 .debug-theme .debug-console .unity-scroller__high-button { display: none; }

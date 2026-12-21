@@ -50,7 +50,7 @@ A custom factory returns a `VisualElement`. Release subscriptions and other reso
 
 Pin a tool to reach it from **Pinned**. Debug keeps the form inputs and action identity across tab changes. Renaming a tab or group keeps its ID. Renaming a member can leave an orphaned placement. Reattach it in Project Settings. Device preferences never edit the project layout.
 
-Declare `DebugPreference<T>` as a static field with a default value inside a static partial class. Use the same scalar types as options. Debug scopes preferences to the app and build type, and uses member and schema identifiers for tool values. **Reset Debug preferences** clears only Debug keys. It leaves game saves intact. Menu visibility, capture mode and action results do not persist between sessions.
+Declare `DebugPreference<T>` as a static field with a default value inside a static partial class. Use the same scalar types as options. Debug scopes preferences to the app and build type, and uses member and schema identifiers for tool values. **Reset Debug preferences** clears Debug keys and refreshes the menu, including pinned tools and saved form values. It leaves game saves intact. Menu visibility, capture mode and action results do not persist between sessions.
 
 ## Startup and hidden menu cost
 
@@ -67,7 +67,7 @@ Open **Project Settings → RiseOn → Debug → Overlay**. Set **Bubble Anchor*
 
 Offsets are measured from the selected safe-area edges. A centered axis remains centered. Updating the package preserves existing settings.
 
-Tap the bug to open tools. Select **×** to close the menu. The rounded 34 × 34 button accepts touches inside its outline. Drag it to move it and release to save the relative position for the next session. Cancelling a drag restores the previous position. **Info → Reset bubble position** restores the project anchor.
+Tap the bug to open tools. Select **×** to close the menu and dismiss its keyboard. On Android, Back first dismisses the keyboard or an open dropdown. Press Back again to close the menu. The rounded 34 × 34 button accepts touches inside its outline. Drag it to move it and release to save the relative position for the next session. Cancelling a drag restores the previous position. **Info → Reset bubble position** restores the project anchor.
 
 When Performance is enabled, use **Info → Stats HUD** to show or hide statistics. Touches pass through to the game. FPS uses unscaled time over the latest update interval. The first line pairs FPS with 1% Low, the frame rate over the slowest 1% of up to 600 recent frames. 1% Low shows a dash until 100 frames have elapsed. The second line shows only Memory, Unity’s used memory in MiB. It shows **N/A** until a valid reading arrives. For process RSS, use a platform profiler.
 
@@ -77,6 +77,6 @@ In non-Final builds, use `DebugToolsSdk.Open()`, `Close()`, `IsOpen`, `SetCaptur
 
 Marketing starts in Capture when Commands, Console and Performance are all off. The overlay is hidden before it joins the panel. No gesture can reveal it during startup Capture. To restore tools deliberately, call `DebugToolsSdk.Open()` or `DebugToolsSdk.SetCaptureMode(false)` after the host is ready. After starting Capture from **Info**, tap three times in the top-left 80 × 80 UI units to restore the tools. By default, leave at most 0.75 seconds between taps. Adjust these gesture settings in **Overlay**. This changes neither the build classification nor the compiled tool assemblies. Tester and Marketing with any feature enabled keep their normal startup behavior.
 
-Search the message or stack trace. On Android, Back dismisses the keyboard and keeps the current filter. Clear the search text to show all matching severities. Tap a severity count to filter, then tap again to show all. The stack button groups identical messages and shows their repeat count. Select a row to inspect its trace and pause scrolling. The down arrow follows new entries. Use the bottom actions to clear the buffer, copy details or export logs to `Application.persistentDataPath`. Export includes build information and dropped-message counts. It stays on the device. Review exported logs for sensitive information before sharing them. Clearing the console affects only the bounded Debug buffer.
+Search the message or stack trace. On Android, Back dismisses the keyboard and keeps the current filter. Clear the search text to show all matching severities. Tap a severity count to filter, then tap again to show all. The stack button groups identical messages and shows their repeat count. Select a row to inspect its trace and pause scrolling. The down arrow follows new entries. Use the bottom actions to clear the buffer, copy details or export logs to `Application.persistentDataPath`. Select **Copy path** after export to copy the local file path. Export includes build information and dropped-message counts. It stays on the device. Review exported logs for sensitive information before sharing them. Clearing the console affects only the bounded Debug buffer.
 
 [Package overview](../../README.md)

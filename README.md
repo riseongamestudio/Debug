@@ -16,18 +16,18 @@ Build type selection, compile-time flags, and typed developer tools for Unity. P
 
 - Unity 6000.7.0f1.
 - Licensed [Odin Inspector](https://odininspector.com).
-- `com.riseon.core` 8.0.19, `com.riseon.proposition` 4.0.4, `com.riseon.serialization` 5.0.13, Input System 1.19.0, LitMotion 2.0.2, and the Unity modules listed in `package.json`.
+- `com.riseon.core` 8.0.21, `com.riseon.proposition` 4.0.4, `com.riseon.serialization` 5.0.13, Input System 1.19.0, LitMotion 2.0.2, and the Unity modules listed in `package.json`.
 
 ## Installation
 
 <!-- riseon:self-install -->
 ```json
-{"dependencies":{"com.riseon.debug": "5.0.19"}}
+{"dependencies":{"com.riseon.debug": "5.0.20"}}
 ```
 <!-- /riseon:self-install -->
 
 Git: `https://github.com/riseongamestudio/Debug.git`  
-Local: `"com.riseon.debug": "5.0.19"`.
+Local: `"com.riseon.debug": "5.0.20"`.
 
 ## Overview
 

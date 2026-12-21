@@ -10,7 +10,27 @@ namespace RiseOn.Debug {
     internal static class DebugMenu {
         internal sealed class Sheet : VisualElement {
             internal Action<bool> LogKeyboardChanged;
+            internal Toggle StatsToggle;
+            internal TextField ToolSearch;
+            internal Action ResetPreferences;
             private bool keyboard, console;
+            private VisualElement editing;
+            internal void TrackEditor(VisualElement target) {
+                editing = target;
+                if (keyboard) UpdateSearch();
+            }
+            internal void FinishEditing() {
+                // Only dismiss the keyboard attached to the Debug sheet.
+                TouchScreenKeyboard input = editing switch {
+                    TextField text => text.touchScreenKeyboard,
+                    IntegerField integer => integer.touchScreenKeyboard,
+                    FloatField number => number.touchScreenKeyboard,
+                    _ => null
+                };
+                if (input != null) input.active = false;
+                if (focusController?.focusedElement is VisualElement focused && Contains(focused)) focused.Blur();
+                editing = null;
+            }
             internal void SetKeyboard(bool visible, float overlap) {
                 style.marginBottom = overlap;
                 keyboard = visible;
@@ -21,6 +41,17 @@ namespace RiseOn.Debug {
                 UpdateSearch();
             }
             private void UpdateSearch() {
+                var field = editing;
+                bool tools = keyboard && !console && field != null && Contains(field);
+                var search = ToolSearch;
+                if (search != null && !console && (tools || ClassListContains("debug-option-typing"))) search.style.display = tools && field != search ? DisplayStyle.None : DisplayStyle.Flex;
+                EnableInClassList("debug-tool-typing", tools);
+                EnableInClassList("debug-option-typing", tools && field.ClassListContains("debug-field"));
+                if (tools && field.GetFirstAncestorOfType<ScrollView>() is { } scroll) {
+                    scroll.schedule.Execute(() => {
+                        if (keyboard && field == editing && scroll.contentContainer.Contains(field)) scroll.ScrollTo(field);
+                    });
+                }
                 bool typing = keyboard && console;
                 if (typing == ClassListContains("debug-log-typing")) return;
                 EnableInClassList("debug-log-typing", typing);
@@ -61,7 +92,16 @@ namespace RiseOn.Debug {
                 root.RegisterCallback<DetachFromPanelEvent>(e => HideHint(e.target), TrickleDown.TrickleDown);
             }
             root.Add(header);
-            var search = new TextField("Find tools"); search.AddToClassList("debug-search"); root.Add(search);
+            var search = root.ToolSearch = new TextField("Find tools") { name = "debug-tool-search", hideMobileInput = true };
+            search.AddToClassList("debug-search"); root.Add(search);
+            KeepLiveQuery(search);
+            root.RegisterCallback<FocusInEvent>(e => {
+                for (var field = e.target as VisualElement; field != null && field != root; field = field.parent) {
+                    if (field is not (TextField or FloatField or IntegerField)) continue;
+                    root.TrackEditor(field);
+                    break;
+                }
+            }, TrickleDown.TrickleDown);
             var tabs = new ScrollView(ScrollViewMode.Horizontal); tabs.AddToClassList("debug-tabs"); root.Add(tabs);
             tabs.horizontalScrollerVisibility = ScrollerVisibility.Auto;
             tabs.horizontalScroller.AddToClassList("debug-tab-rail");
@@ -286,10 +326,10 @@ namespace RiseOn.Debug {
                 Tab("Info", "info", view => {
                     view.AddToClassList("debug-info");
                     var info = new Label(DebugToolsSdk.BuildInfo); info.AddToClassList("debug-value"); view.Add(info);
-                    if (DebugSdk.IsEnabled(DebugFeature.Performance)) { var toggle = new Toggle("Stats HUD") { value = DebugToolsSdk.StatsVisible }; toggle.AddToClassList("debug-field"); toggle.RegisterValueChangedCallback(e => DebugToolsSdk.StatsVisible = e.newValue); view.Add(toggle); }
+                    if (DebugSdk.IsEnabled(DebugFeature.Performance)) { var toggle = root.StatsToggle = new Toggle("Stats HUD") { value = DebugToolsSdk.StatsVisible }; toggle.AddToClassList("debug-field"); toggle.RegisterValueChangedCallback(e => DebugToolsSdk.StatsVisible = e.newValue); view.Add(toggle); }
                     view.Add(DebugIcon.Create("debug-capture", DebugIcon.Mark.Capture, "Hide Debug tools for capture", () => DebugToolsSdk.SetCaptureMode(true), "Capture"));
                     view.Add(DebugIcon.Create("debug-reset-bubble", DebugIcon.Mark.Recenter, "Reset bubble position", DebugToolsSdk.ResetBubblePosition, "Reset bubble position"));
-                    view.Add(DebugIcon.Create("debug-reset-preferences", DebugIcon.Mark.Reset, "Reset Debug preferences", DebugPrefs.Reset, "Reset Debug preferences"));
+                    view.Add(DebugIcon.Create("debug-reset-preferences", DebugIcon.Mark.Reset, "Reset Debug preferences", () => { DebugPrefs.Reset(); root.ResetPreferences?.Invoke(); }, "Reset Debug preferences"));
                     foreach (var button in view.Children().OfType<Button>()) button.AddToClassList("debug-action");
                 });
             }
@@ -309,6 +349,21 @@ namespace RiseOn.Debug {
             var selected = initialSelection ?? (preview ? layout.tabs.FirstOrDefault()?.id ?? "others" : DebugPrefs.Read(DebugPrefs.Key("tab"), layout.tabs.FirstOrDefault()?.id ?? "others"));
             Select(views.Any(v => v.view.name == selected) ? selected : views.FirstOrDefault().view?.name);
             return root;
+        }
+
+        internal static Func<string> KeepLiveQuery(TextField search) {
+            // Back may restore the pre-focus value. A search is a live filter,
+            // so preserve the last edit, including an intentional clear.
+            string mobileQuery = null;
+            search.RegisterCallback<InputEvent>(evt => {
+                if (search.touchScreenKeyboard != null) mobileQuery = evt.newData;
+            }, TrickleDown.TrickleDown);
+            search.RegisterCallback<FocusOutEvent>(_ => {
+                var query = mobileQuery;
+                mobileQuery = null;
+                if (query != null && query != search.value) search.value = query;
+            });
+            return () => mobileQuery ?? search.value;
         }
     }
 }

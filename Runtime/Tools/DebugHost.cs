@@ -29,6 +29,8 @@ namespace RiseOn.Debug {
         private DebugMenu.Sheet menu;
         private int unobscuredHeight;
         private Rect lastKeyboard;
+        private InputAction dismiss;
+        private bool dismissPending;
         private Vector2 safeSize;
         private Button visibilityToggle;
         private Label hud;
@@ -245,6 +247,7 @@ namespace RiseOn.Debug {
             if (globalHidden == !visible) return;
             globalHidden = !visible;
             tapPressed = false; tapCount = 0; dragPointer = -1; dragged = true;
+            if (!visible) menu?.FinishEditing();
             Release(safe); DismissPopups();
             RefreshVisibility();
             DebugToolsSdk.VisibilityChanged(visible); DebugToolsSdk.Changed();
@@ -267,7 +270,7 @@ namespace RiseOn.Debug {
                 menu.SetEnabled(menuOn && !globalHidden); menu.pickingMode = menuOn && !globalHidden ? PickingMode.Position : PickingMode.Ignore;
             }
             RefreshStats();
-            bool toggleOn = config.showVisibilityToggle && surface && !startupCapture;
+            bool toggleOn = config.showVisibilityToggle && surface && !startupCapture && (!menuOpen || globalHidden);
             visibilityRail.style.display = toggleOn ? DisplayStyle.Flex : DisplayStyle.None;
             visibilityRail.pickingMode = PickingMode.Ignore; visibilityRail.SetEnabled(toggleOn);
             visibilityToggle.pickingMode = toggleOn ? PickingMode.Position : PickingMode.Ignore; visibilityToggle.SetEnabled(toggleOn);
@@ -280,6 +283,23 @@ namespace RiseOn.Debug {
         internal void PrewarmMenu() {
             if (menu != null) return;
             menu = DebugMenu.Render(config.layout, false);
+            menu.ResetPreferences = ResetMenu;
+            if (dismiss == null) {
+                // A short Android Back press can arrive entirely between two Update calls.
+                // Listen to all keyboards, including a newly connected virtual keyboard.
+                dismiss = new InputAction("Dismiss Debug", InputActionType.Button, "<Keyboard>/escape");
+                dismiss.performed += _ => {
+                    if (menuOpen && !keyboardVisible && !TouchScreenKeyboard.visible && !globalHidden &&
+                        document.rootVisualElement.panel?.visualTree.Q<ScrollView>(className: GenericDropdownMenu.containerInnerUssClassName) == null)
+                        dismissPending = true;
+                };
+                dismiss.Enable();
+            }
+            if (menu.Q<Button>("debug-capture") is { } capture) {
+                var instruction = new Label($"To restore Debug, tap the top-left corner {config.gestureTaps} times.");
+                instruction.AddToClassList("debug-value");
+                capture.parent.Insert(capture.parent.IndexOf(capture) + 1, instruction);
+            }
             // A display:none tree never gets its first panel layout/text measurement.
             // Resolve that work once, invisibly and disabled, before the first open.
             menu.style.visibility = Visibility.Hidden;
@@ -317,17 +337,39 @@ namespace RiseOn.Debug {
             if (menuLayoutWarmup != null) { StopCoroutine(menuLayoutWarmup); menuLayoutWarmup = null; }
             if (menu != null) menu.style.visibility = StyleKeyword.Null;
         }
+        private void ResetMenu() {
+            // Pins, form values and foldouts belong to the retained tree.
+            // Recreate it so old closures cannot write deleted preferences back.
+            FinishMenuLayoutWarmup();
+            menu.FinishEditing();
+            if (menuMotion.IsActive()) menuMotion.Cancel();
+            menu.RemoveFromHierarchy();
+            menu = null;
+            PrewarmMenu();
+            FinishMenuLayoutWarmup();
+            RefreshVisibility();
+        }
         internal void ShowMenu(bool open) {
             if (globalHidden) return;
             if (capturing && open) Capture(false);
             if (menuOpen == open) return;
-            if (!open) DismissPopups();
+            if (!open) { menu?.FinishEditing(); DismissPopups(); }
+            dismissPending = false;
             menuOpen = open;
             if (open) { PrewarmMenu(); FinishMenuLayoutWarmup(); }
             // The trigger may straddle any edge of the menu after a drag.
             // Keep its layout, but remove it from rendering and picking through the entire fade.
-            if (open) bubble.style.visibility = Visibility.Hidden;
+            if (open) {
+                bubble.style.visibility = Visibility.Hidden;
+                visibilityRail.style.display = DisplayStyle.None;
+            }
             Animate(menu, open, ref menuMotion, () => {
+                if (!menuOpen && !capturing && config.showVisibilityToggle && !startupCapture) {
+                    visibilityRail.style.display = DisplayStyle.Flex;
+                    visibilityRail.SetEnabled(true);
+                    visibilityToggle.SetEnabled(true);
+                    visibilityToggle.pickingMode = PickingMode.Position;
+                }
                 if (!globalHidden && !menuOpen && !capturing && bubbleVisible) { bubble.style.visibility = Visibility.Visible; bubble.pickingMode = PickingMode.Position; bubble.SetEnabled(true); }
             });
             DebugToolsSdk.Changed();
@@ -374,6 +416,7 @@ namespace RiseOn.Debug {
         }
         internal void SetStats(bool visible) {
             statsVisible = visible && DebugSdk.IsEnabled(DebugFeature.Performance);
+            menu?.StatsToggle?.SetValueWithoutNotify(statsVisible);
             if (statsMotion.IsActive()) statsMotion.Cancel();
             RefreshStats();
         }
@@ -387,7 +430,7 @@ namespace RiseOn.Debug {
             if (capturing == active) return;
             if (!active) startupCapture = false;
             capturing = active; captureReady = false;
-            if (active) { DismissPopups(); beforeMenu = menuOpen; beforeStats = statsVisible; menuOpen = false; document.rootVisualElement.focusController?.focusedElement?.Blur(); SetStats(false); Release(safe); }
+            if (active) { menu?.FinishEditing(); DismissPopups(); beforeMenu = menuOpen; beforeStats = statsVisible; menuOpen = false; document.rootVisualElement.focusController?.focusedElement?.Blur(); SetStats(false); Release(safe); }
             else { statsVisible = beforeStats; SetStats(beforeStats); }
             if (menuMotion.IsActive()) menuMotion.Cancel();
             Animate(safe, !active, ref captureMotion, () => { captureReady = active; DebugToolsSdk.Changed(); });
@@ -406,7 +449,13 @@ namespace RiseOn.Debug {
                 visible != keyboardVisible || (visible && lastKeyboard != TouchScreenKeyboard.area)) RefreshGeometry();
             if (stats != null && stats.Sample(Time.unscaledDeltaTime, config.statsInterval, out var text)) SetStatsText(hud, text);
             // A clean Marketing launch can only be restored by an explicit SDK call.
+            bool closeRequested = dismissPending;
+            dismissPending = false;
             if (startupCapture || globalHidden) return;
+            if (menuOpen && !visible && closeRequested) {
+                ShowMenu(false);
+                return;
+            }
             if (Touchscreen.current != null) {
                 var touch = Touchscreen.current.primaryTouch;
                 Gesture(this, touch.press.wasPressedThisFrame, touch.press.wasReleasedThisFrame, touch.position.ReadValue());
@@ -428,6 +477,7 @@ namespace RiseOn.Debug {
 
         private void OnApplicationPause(bool paused) { if (paused) { if (initialized) DismissPopups(); tapPressed = false; tapCount = 0; Release(safe); stats?.Dispose(); stats = null; } else if (initialized) { SetStats(statsVisible); RefreshGeometry(); } }
         private void OnDestroy() {
+            dismiss?.Dispose();
             FinishMenuLayoutWarmup();
             if (globalHidden) {
                 globalHidden = false;

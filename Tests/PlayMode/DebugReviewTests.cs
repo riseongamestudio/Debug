@@ -101,6 +101,103 @@ namespace RiseOn.Debug.Tests {
             Assert.AreEqual(expected, DebugHost.KeyboardOverlap(safe, 400, height, 800, new Rect(0, 0, width, ime)));
         }
 
+        [UnityTest] public IEnumerator CachedStatsSwitchReflectsSdkChangesOnTheFirstClick() {
+            if (DebugSdk.BuildType != DebugBuildType.Tester || !DebugSdk.IsEnabled(DebugFeature.Performance)) yield break;
+            var previous = DebugToolsSdk.StatsVisible;
+            var opened = DebugToolsSdk.IsOpen;
+            try {
+                DebugToolsSdk.Open();
+                yield return new WaitForSecondsRealtime(.25f);
+                var root = DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement;
+                var stats = root.Q<DebugMenu.Sheet>("debug-menu").StatsToggle;
+                Assert.That(stats, Is.Not.Null);
+                DebugToolsSdk.StatsVisible = true;
+                Assert.That(stats.value, Is.True);
+                DebugToolsSdk.StatsVisible = false;
+                Assert.That(stats.value, Is.False);
+                stats.value = true;
+                Assert.That(DebugToolsSdk.StatsVisible, Is.True);
+            } finally {
+                DebugToolsSdk.StatsVisible = previous;
+                if (!opened) DebugToolsSdk.Close();
+            }
+        }
+
+        [UnityTest] public IEnumerator EmptyLogFilterUsesOneMessageWithOrWithoutKeyboard() {
+            if (DebugSdk.BuildType is DebugBuildType.Final || !DebugSdk.IsEnabled(DebugFeature.Console)) yield break;
+            using var prefs = new MenuPreferences();
+            var menu = DebugMenu.Render(new DebugLayout(), false, initialSelection: "console");
+            DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(menu);
+            try {
+                var search = menu.Q<TextField>("debug-log-search");
+                var list = menu.Q<ListView>("debug-log-list");
+                var empty = menu.Q("console").Q<Label>(className: "debug-empty");
+                yield return null;
+                search.value = Guid.NewGuid().ToString("N");
+                foreach (var typing in new[] { false, true, false }) {
+                    menu.SetKeyboard(typing, typing ? 120 : 0);
+                    yield return null; yield return null;
+                    Assert.That(empty.text, Is.EqualTo("No matching logs."));
+                    Assert.That(empty.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                    Assert.That(list.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                    Assert.That(empty.worldBound.height, Is.GreaterThan(0));
+                }
+                DebugLogs.Buffer.Add(search.value, "Matching entry", LogType.Log);
+                yield return new WaitForSecondsRealtime(.35f);
+                Assert.That(list.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(empty.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            } finally { menu.RemoveFromHierarchy(); }
+        }
+
+        [UnityTest] public IEnumerator OptionPollingPreservesTheActiveEditorAndResumesAfterBlur() {
+            if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
+            var backing = "original";
+            var option = DebugWidgets.Option("Player", () => backing, value => backing = value, null, null, null, null, false);
+            var root = DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement;
+            root.Add(option);
+            try {
+                yield return null;
+                var field = option.Q<TextField>();
+                field.Focus();
+                yield return null;
+                field.value = "draft";
+                Assert.That(backing, Is.EqualTo("draft"));
+                backing = "remote";
+                yield return new WaitForSecondsRealtime(.55f);
+                Assert.That(field.value, Is.EqualTo("draft"));
+                root.focusController.focusedElement?.Blur();
+                yield return new WaitForSecondsRealtime(.55f);
+                Assert.That(field.value, Is.EqualTo("remote"));
+            } finally { option.RemoveFromHierarchy(); }
+        }
+
+        [UnityTest] public IEnumerator CommandSearchKeepsItsFieldAndContentWhenTheKeyboardOpens() {
+            if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
+            var holder = new VisualElement { style = { position = Position.Absolute, width = 400, height = 710 } };
+            var menu = DebugMenu.Render(new DebugLayout(), false, initialSelection: "others");
+            holder.Add(menu);
+            DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(holder);
+            try {
+                var field = menu.Q<TextField>("debug-tool-search");
+                Assert.IsTrue(field.hideMobileInput);
+                field.value = "Quantity";
+                menu.TrackEditor(field);
+                menu.SetKeyboard(true, 410);
+                for (var frame = 0; frame < 6; frame++) yield return null;
+                var content = menu.Q(className: "debug-content");
+                var close = menu.Q<Button>("debug-close");
+                Assert.AreEqual(DisplayStyle.None, menu.Q(className: "debug-tabs").resolvedStyle.display);
+                Assert.That(content.worldBound.height, Is.GreaterThanOrEqualTo(96));
+                Assert.That(field.worldBound.xMax, Is.LessThanOrEqualTo(close.worldBound.xMin + 1));
+                Assert.That(content.worldBound.yMax, Is.LessThanOrEqualTo(holder.worldBound.yMax - 410 + 1));
+                menu.FinishEditing();
+                menu.SetKeyboard(false, 0);
+                yield return null;
+                Assert.AreEqual("Quantity", field.value);
+                Assert.IsFalse(menu.ClassListContains("debug-tool-typing"));
+            } finally { holder.RemoveFromHierarchy(); }
+        }
+
         [UnityTest] public IEnumerator SearchStaysMountedAndRestoresSelectionAfterTheKeyboardCloses() {
             if (DebugSdk.BuildType is DebugBuildType.Final || !DebugSdk.IsEnabled(DebugFeature.Console)) yield break;
             using var prefs = new MenuPreferences();

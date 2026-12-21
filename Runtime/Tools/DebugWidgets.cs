@@ -88,7 +88,8 @@ namespace RiseOn.Debug {
                         if (setter == null) control.AddToClassList("debug-value");
                         root.Insert(0, control);
                     } else if (setter == null) ((Label)control).text = label + ": " + value;
-                    else SetValue(control, value, choices);
+                    // Polling must not reset the caret, IME composition or an incomplete number.
+                    else if (!IsEditing(control)) SetValue(control, value, choices);
                     control.SetEnabled(true);
                 } catch (Exception error) { status.Set(error.Message, true, error.ToString()); control?.SetEnabled(false); }
                 finally { updating = false; }
@@ -152,9 +153,9 @@ namespace RiseOn.Debug {
                 return field;
             }
             if (typeof(T) == typeof(bool)) return Bind(new Toggle(label), value, changed);
-            if (typeof(T) == typeof(int)) return min.HasValue ? Bind(new SliderInt(label, (int)min.Value, (int)max.Value), value, changed) : Bind(new IntegerField(label), value, changed);
-            if (typeof(T) == typeof(float)) return min.HasValue ? Bind(new Slider(label, min.Value, max.Value), value, changed) : Bind(new FloatField(label), value, changed);
-            if (typeof(T) == typeof(string)) return Bind(new TextField(label), value, changed);
+            if (typeof(T) == typeof(int)) return min.HasValue ? Bind(new SliderInt(label, (int)min.Value, (int)max.Value), value, changed) : Bind(new IntegerField(label) { hideMobileInput = true }, value, changed);
+            if (typeof(T) == typeof(float)) return min.HasValue ? Bind(new Slider(label, min.Value, max.Value), value, changed) : Bind(new FloatField(label) { hideMobileInput = true }, value, changed);
+            if (typeof(T) == typeof(string)) return Bind(new TextField(label) { hideMobileInput = true }, value, changed);
             throw new InvalidOperationException("Unsupported Debug field: " + label);
 
             static VisualElement Bind<TItem, TValue>(BaseField<TValue> field, TItem value, Action<TItem> changed) {
@@ -172,6 +173,11 @@ namespace RiseOn.Debug {
             if (labels.Any(string.IsNullOrWhiteSpace) || labels.Distinct(StringComparer.Ordinal).Count() != labels.Length) throw new InvalidOperationException("Choices require nonempty unique labels: " + label);
             return values;
         }
+        private static bool IsEditing(VisualElement control) =>
+            control is TextField or IntegerField or FloatField &&
+            control.focusController?.focusedElement is VisualElement focus &&
+            (focus == control || control.Contains(focus));
+
         private static void SetValue<T>(VisualElement field, T value, Func<IReadOnlyList<DebugChoice<T>>> provider = null) {
             if (field is not PopupField<string> && field is INotifyValueChanged<T> typed) typed.SetValueWithoutNotify(value);
             else if (field is PopupField<string> popup && field.userData is IReadOnlyList<DebugChoice<T>> choices) {

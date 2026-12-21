@@ -47,18 +47,7 @@ namespace RiseOn.Debug {
             inspector.AddToClassList("debug-console-inspector"); workspace.Add(inspector);
             var toolbar = new VisualElement(); toolbar.AddToClassList("debug-log-tools"); inspector.Add(toolbar);
             var search = new TextField { name = "debug-log-search", hideMobileInput = true };
-            // Back cancels the platform edit and UI Toolkit restores the pre-focus
-            // text. Log search is a live filter, so keep the last actual edit,
-            // including an intentional clear, until the field loses focus.
-            string mobileQuery = null;
-            search.RegisterCallback<InputEvent>(evt => {
-                if (search.touchScreenKeyboard != null) mobileQuery = evt.newData;
-            }, TrickleDown.TrickleDown);
-            search.RegisterCallback<FocusOutEvent>(_ => {
-                var query = mobileQuery;
-                mobileQuery = null;
-                if (query != null && query != search.value) search.value = query;
-            });
+            var readQuery = DebugMenu.KeepLiveQuery(search);
             void FinishSearch() {
                 var keyboard = search.touchScreenKeyboard;
                 if (keyboard != null) keyboard.active = false;
@@ -88,9 +77,17 @@ namespace RiseOn.Debug {
             var error = Counter("Errors", DebugIcon.Mark.Error, "error");
             var status = new Label { name = "debug-log-status", enableRichText = false };
             status.AddToClassList("debug-hint"); status.style.display = DisplayStyle.None; inspector.Add(status);
+            var copyPath = new Button { name = "debug-export-path", text = "Exported · Copy path" };
+            copyPath.AddToClassList("debug-action");
+            copyPath.style.display = DisplayStyle.None;
+            copyPath.clicked += () => {
+                GUIUtility.systemCopyBuffer = copyPath.tooltip;
+                copyPath.text = "Path copied";
+            };
+            inspector.Add(copyPath);
             var dropped = new Label { name = "debug-log-dropped" };
             dropped.AddToClassList("debug-hint"); dropped.style.display = DisplayStyle.None; inspector.Add(dropped);
-            var empty = new Label("No logs yet."); empty.AddToClassList("debug-empty"); inspector.Add(empty);
+            var empty = new Label("No logs yet."); empty.AddToClassList("debug-empty"); workspace.Add(empty);
             var disclosure = new Foldout { name = "debug-console-details", text = "Details", value = false };
             disclosure.AddToClassList("debug-console-details"); disclosure.style.display = DisplayStyle.None;
             var details = new TextField { multiline = true, isReadOnly = true, name = "debug-log-text" };
@@ -100,16 +97,27 @@ namespace RiseOn.Debug {
             var copy = DebugIcon.Create("debug-copy-details", DebugIcon.Mark.Copy, "Copy details", () => GUIUtility.systemCopyBuffer = details.value);
             copy.SetEnabled(false);
             var clear = DebugIcon.Create("debug-clear-logs", DebugIcon.Mark.Clear, "Clear logs", () => {
-                DebugLogs.Buffer.Clear(); SetFollow(true); Deselect(); status.style.display = DisplayStyle.None; Refresh();
+                DebugLogs.Buffer.Clear(); SetFollow(true); Deselect();
+                status.style.display = copyPath.style.display = DisplayStyle.None;
+                Refresh();
             });
             var export = DebugIcon.Create("debug-export-logs", DebugIcon.Mark.Export, "Export logs", () => {
                 try {
                     var path = Path.Combine(Application.persistentDataPath, "RiseOnDebug-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + ".log");
-                    File.WriteAllText(path, DebugLogs.Buffer.Export()); ShowStatus("Exported: " + path);
-                } catch (Exception ex) { ShowStatus("Export failed: " + ex.Message); }
+                    File.WriteAllText(path, DebugLogs.Buffer.Export());
+                    status.style.display = DisplayStyle.None;
+                    copyPath.tooltip = path;
+                    copyPath.text = "Exported · Copy path";
+                    copyPath.style.display = DisplayStyle.Flex;
+                    inspector.schedule.Execute(() => inspector.ScrollTo(copyPath));
+                } catch (Exception ex) {
+                    copyPath.style.display = DisplayStyle.None;
+                    status.text = "Export failed: " + ex.Message;
+                    status.style.display = DisplayStyle.Flex;
+                }
             });
             actions.Add(clear); actions.Add(copy); actions.Add(export);
-            void ShowStatus(string value) { status.text = value; status.style.display = DisplayStyle.Flex; }
+
             bool typing = false;
             if (sheet != null) sheet.LogKeyboardChanged = visible => {
                 typing = visible;
@@ -119,6 +127,7 @@ namespace RiseOn.Debug {
                 disclosure.style.display = !visible && selected != 0 ? DisplayStyle.Flex : DisplayStyle.None;
                 if (visible) {
                     root.RemoveFromClassList("debug-console-side");
+                    root.RemoveFromClassList("debug-wrap-filters");
                     inspector.style.height = 44;
                     inspector.scrollOffset = Vector2.zero;
                 } else {
@@ -130,8 +139,10 @@ namespace RiseOn.Debug {
                 if (typing) return;
                 var available = root.contentRect.height - actions.layout.height;
                 if (!float.IsFinite(available) || available <= 0) return;
-                bool side = available < 320;
+                bool side = available < 240 || (available < 320 && root.contentRect.width >= 400);
                 root.EnableInClassList("debug-console-side", side);
+                root.EnableInClassList("debug-compact-details", available < 320);
+                root.EnableInClassList("debug-wrap-filters", side && root.contentRect.width < 520);
                 if (side != inspector.Contains(disclosure)) {
                     if (side) inspector.Add(disclosure);
                     else root.Insert(1, disclosure);
@@ -139,7 +150,7 @@ namespace RiseOn.Debug {
                 if (side) inspector.style.height = StyleKeyword.Auto;
                 else {
                     var natural = inspector.contentContainer.layout.height;
-                    if (float.IsFinite(natural)) inspector.style.height = Mathf.Min(natural, Mathf.Max(0, available - 188));
+                    if (float.IsFinite(natural)) inspector.style.height = Mathf.Min(natural, Mathf.Max(0, available - (available < 320 ? 172 : 224)));
                 }
             }
             void ScheduleFit(GeometryChangedEvent _) => root.schedule.Execute(Fit);
@@ -220,7 +231,7 @@ namespace RiseOn.Debug {
                 int top = Mathf.FloorToInt(offset / list.fixedItemHeight);
                 long anchor = offset > 0 && top >= 0 && top < view.Rows.Count ? view.Rows[top].Entry.Id : 0;
                 var rowsVersion = view.RowsVersion;
-                var query = mobileQuery ?? search.value;
+                var query = readQuery();
                 if (!view.Refresh(buffer, query, severity.value, collapse)) return;
                 bool rowsChanged = rowsVersion != view.RowsVersion;
                 if (rowsChanged) {
@@ -244,6 +255,7 @@ namespace RiseOn.Debug {
                 empty.text = (view.InfoCount + view.WarningCount + view.ErrorCount == 0 && string.IsNullOrEmpty(query))
                     ? "No logs yet." : "No matching logs.";
                 empty.style.display = view.Rows.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                list.style.display = view.Rows.Count == 0 ? DisplayStyle.None : DisplayStyle.Flex;
                 if (follow && rowsChanged) list.schedule.Execute(ScrollToLatest);
             }
             merge.clicked += ToggleCollapse; tail.clicked += ToggleFollow;
