@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [5.0.18] - 2026-12-21
+
+- Keep Log search and its Done button above the software keyboard. Preserve the full-width results, filter and selected details when the keyboard resizes or closes.
+- Apply the remaining keyboard overlap to the menu only. HUD samples and visibility changes update only the overlay.
+
 ## [5.0.17] - 2026-12-20
 
 - Require Core 8.0.21 so serialized CLI previews preserve unknown file hashes during Apply.

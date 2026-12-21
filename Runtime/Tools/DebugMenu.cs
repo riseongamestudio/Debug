@@ -8,12 +8,31 @@ using UnityEngine.UIElements;
 
 namespace RiseOn.Debug {
     internal static class DebugMenu {
-        internal static VisualElement Render(DebugLayout layout, bool preview, Action<string, VisualElement> placement = null, Action<string> selection = null, string initialSelection = null, Action repaint = null) {
-            var root = new VisualElement { name = "debug-menu" };
+        internal sealed class Sheet : VisualElement {
+            internal Action<bool> LogKeyboardChanged;
+            private bool keyboard, console;
+            internal void SetKeyboard(bool visible, float overlap) {
+                style.marginBottom = overlap;
+                keyboard = visible;
+                UpdateSearch();
+            }
+            internal void SetConsole(bool active) {
+                console = active;
+                UpdateSearch();
+            }
+            private void UpdateSearch() {
+                bool typing = keyboard && console;
+                if (typing == ClassListContains("debug-log-typing")) return;
+                EnableInClassList("debug-log-typing", typing);
+                LogKeyboardChanged?.Invoke(typing);
+            }
+        }
+        internal static Sheet Render(DebugLayout layout, bool preview, Action<string, VisualElement> placement = null, Action<string> selection = null, string initialSelection = null, Action repaint = null) {
+            var root = new Sheet { name = "debug-menu" };
             root.AddToClassList("debug-menu");
             root.RegisterCallback<GeometryChangedEvent>(_ => {
                 root.EnableInClassList("debug-narrow", root.resolvedStyle.width < 400);
-                root.EnableInClassList("debug-short", root.parent != null && root.parent.resolvedStyle.height < 480);
+                root.EnableInClassList("debug-short", root.parent != null && root.parent.resolvedStyle.height - root.resolvedStyle.marginBottom < 480);
             });
             var header = new VisualElement(); header.AddToClassList("debug-header");
             var title = new Label("Debug"); title.AddToClassList("debug-title"); header.Add(title);
@@ -186,6 +205,7 @@ namespace RiseOn.Debug {
             void Select(string id) {
                 if (selectedId == id) { RevealSelection(); return; }
                 selectedId = id;
+                root.SetConsole(id == "console");
                 search.style.display = id is "console" or "info" ? DisplayStyle.None : DisplayStyle.Flex;
                 foreach (var view in views) {
                     var selectedTab = view.view.name == id;
@@ -262,7 +282,7 @@ namespace RiseOn.Debug {
                 });
             }
             if (!preview) {
-                if (DebugSdk.IsEnabled(DebugFeature.Console)) Tab("Console", "console", view => view.Add(DebugConsole.Create()));
+                if (DebugSdk.IsEnabled(DebugFeature.Console)) Tab("Console", "console", view => view.Add(DebugConsole.Create(root)));
                 Tab("Info", "info", view => {
                     view.AddToClassList("debug-info");
                     var info = new Label(DebugToolsSdk.BuildInfo); info.AddToClassList("debug-value"); view.Add(info);

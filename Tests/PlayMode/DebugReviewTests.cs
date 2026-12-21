@@ -90,6 +90,62 @@ namespace RiseOn.Debug.Tests {
                 }
             } finally { parent.RemoveFromHierarchy(); }
         }
+        [TestCase(800, 24, 400, 420, 396)]
+        [TestCase(800, 420, 400, 420, 0)]
+        [TestCase(380, 0, 400, 420, 0)]
+        [TestCase(600, 24, 400, 420, 196)]
+        [TestCase(800, 24, 200, 280, 0)]
+        [TestCase(800, 24, 400, 0, 0)]
+        public void KeyboardDoesNotSubtractTheResizedSurfaceOrSafeInsetTwice(int height, int bottom, int width, int ime, int expected) {
+            var safe = new Rect(12, bottom, 376, height - bottom - 30);
+            Assert.AreEqual(expected, DebugHost.KeyboardOverlap(safe, 400, height, 800, new Rect(0, 0, width, ime)));
+        }
+
+        [UnityTest] public IEnumerator SearchStaysMountedAndRestoresSelectionAfterTheKeyboardCloses() {
+            if (DebugSdk.BuildType is DebugBuildType.Final || !DebugSdk.IsEnabled(DebugFeature.Console)) yield break;
+            using var prefs = new MenuPreferences();
+            var holder = new VisualElement();
+            holder.style.position = Position.Absolute; holder.style.width = 376; holder.style.height = 746;
+            var menu = DebugMenu.Render(new DebugLayout(), false, initialSelection: "console");
+            holder.Add(menu);
+            DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(holder);
+            try {
+                string marker = Guid.NewGuid().ToString("N");
+                for (int i = 0; i < 24; ++i) DebugLogs.Buffer.Add(marker + i, "Search test", LogType.Log);
+                var search = menu.Q<TextField>("debug-log-search");
+                var list = menu.Q<ListView>("debug-log-list");
+                var detail = menu.Q<TextField>("debug-log-text");
+                search.value = marker;
+                yield return new WaitForSecondsRealtime(.3f);
+                list.SetSelection(0);
+                yield return null; yield return null;
+                var original = detail.value;
+                Assert.That(original, Does.Contain(marker));
+                search.Focus();
+                foreach (int overlap in new[] { 396, 476, 0 }) {
+                    holder.style.height = overlap == 0 ? 350 : 746;
+                    menu.SetKeyboard(true, overlap);
+                    for (int frame = 0; frame < 6; ++frame) yield return null;
+                    Assert.AreSame(search, menu.Q<TextField>("debug-log-search"));
+                    Assert.That(search.worldBound.yMin, Is.GreaterThanOrEqualTo(menu.worldBound.yMin));
+                    Assert.That(search.worldBound.yMax, Is.LessThanOrEqualTo(list.worldBound.yMin + 1));
+                    Assert.That(list.worldBound.width, Is.EqualTo(menu.Q(className: "debug-console").worldBound.width).Within(1));
+                    Assert.That(list.worldBound.height, Is.GreaterThanOrEqualTo(96));
+                    Assert.That(list.worldBound.yMax, Is.LessThanOrEqualTo(holder.worldBound.yMax - overlap + 1));
+                    AssertIcon(menu.Q<Button>("debug-log-done"), DebugIcon.Mark.Check, "Finish search");
+                }
+                Press(menu.Q<Button>("debug-log-done"));
+                holder.style.height = 746;
+                menu.SetKeyboard(false, 0);
+                for (int frame = 0; frame < 6; ++frame) yield return null;
+                Assert.AreEqual(marker, search.value);
+                Assert.AreEqual(original, detail.value);
+                Assert.AreEqual(0, list.selectedIndex);
+                Assert.AreEqual(0, menu.resolvedStyle.marginBottom);
+                Assert.AreEqual(DisplayStyle.Flex, menu.Q<Foldout>("debug-console-details").resolvedStyle.display);
+            } finally { holder.RemoveFromHierarchy(); }
+        }
+
         private sealed class MenuPreferences : IDisposable {
             private readonly (string key, bool exists, string value)[] saved =
                 new[] { DebugPrefs.Key("tab"), DebugPrefs.Key("pins"), "RiseOn.Debug.PreferenceIndex" }

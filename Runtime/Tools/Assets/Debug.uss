@@ -133,6 +133,13 @@
 .debug-theme .debug-console .debug-console-filters > Button:active > .debug-icon,
 .debug-theme .debug-console .debug-console-filters > Button:active > Label { color: var(--debug-on-accent); }
 .debug-short .debug-detail { height: 72px; }
+.debug-menu.debug-log-typing { top: 8px; padding-top: 4px; padding-bottom: 4px; }
+.debug-log-typing .debug-tabs, .debug-log-typing .debug-header, .debug-log-typing .debug-console-actions,
+.debug-log-typing .debug-console-filters, .debug-log-typing .debug-log-tools > #debug-log-follow,
+.debug-log-typing .debug-log-tools > #debug-log-collapse, .debug-log-done { display: none; }
+.debug-log-typing .debug-log-done { display: flex; }
+.debug-log-typing .debug-console-inspector { flex-grow: 0; flex-shrink: 0; }
+.debug-log-typing .debug-log-tools > .debug-search { flex-basis: 0; flex-grow: 1; }
 .debug-short .debug-header { min-height: 40px; }
 .debug-short .debug-tabs { margin-top: 0; margin-bottom: 0; }
 .debug-bubble { position: absolute; }

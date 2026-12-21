@@ -25,7 +25,11 @@ namespace RiseOn.Debug {
         }
         private UIDocument document;
         private PanelSettings panel;
-        private VisualElement safe, menu, bubble, visibilityRail;
+        private VisualElement safe, bubble, visibilityRail;
+        private DebugMenu.Sheet menu;
+        private int unobscuredHeight;
+        private Rect lastKeyboard;
+        private Vector2 safeSize;
         private Button visibilityToggle;
         private Label hud;
         private DebugStats stats;
@@ -146,9 +150,8 @@ namespace RiseOn.Debug {
             root.RegisterCallback<GeometryChangedEvent>(evt => {
                 if (evt.newRect.size != evt.oldRect.size) RefreshGeometry();
             });
-            safe.RegisterCallback<GeometryChangedEvent>(_ => RefreshGeometry());
             hud.RegisterCallback<GeometryChangedEvent>(evt => {
-                if (evt.newRect.size != evt.oldRect.size) RefreshGeometry();
+                if (evt.newRect.size != evt.oldRect.size) PositionStats(hud, config.statsAnchor, config.statsOffset, safeSize);
             });
             RefreshGeometry(); SetStats(statsVisible); SetBubbleVisible(bubbleVisible);
 
@@ -187,6 +190,15 @@ namespace RiseOn.Debug {
             return new Vector2(column is 0 ? offset.x : column is 1 ? span.x / 2 : span.x - offset.x, row is 0 ? offset.y : row is 1 ? span.y / 2 : span.y - offset.y);
         }
         private void PositionBubble() { bubble.style.left = bubblePosition.x; bubble.style.top = bubblePosition.y; if (visibilityRail != null) { visibilityRail.style.left = bubblePosition.x; visibilityRail.style.top = bubblePosition.y + BubbleSize + 4; } }
+        internal static float KeyboardOverlap(Rect safeArea, int screenWidth, int screenHeight, int fullHeight, Rect keyboard) {
+            // Android can resize the player surface, report a bottom inset, or both.
+            // Subtract only the portion still covering this safe rect. A floating
+            // keyboard must not collapse an entire panel to its top edge.
+            if (!float.IsFinite(keyboard.height) || keyboard.height <= 0 ||
+                (keyboard.width > 0 && keyboard.width < screenWidth * .75f)) return 0;
+            var removed = Mathf.Max(0, fullHeight - screenHeight);
+            return Mathf.Clamp(keyboard.height - removed - safeArea.yMin, 0, safeArea.height);
+        }
         private void RefreshGeometry() {
             if (!initialized || document.rootVisualElement.panel == null) return;
             var target = panel.targetTexture;
@@ -200,15 +212,20 @@ namespace RiseOn.Debug {
             var area = offscreen ? new Rect(0, 0, width, height) : Screen.safeArea;
             safe.style.left = area.xMin * scale; safe.style.right = (width - area.xMax) * scale;
             safe.style.top = (height - area.yMax) * scale; safe.style.bottom = area.yMin * scale;
-            var keyboardInset = !offscreen && TouchScreenKeyboard.visible ? Mathf.Max(area.yMin, TouchScreenKeyboard.area.yMax) : area.yMin;
-            safe.style.bottom = keyboardInset * scale;
-            var size = new Vector2(area.width * scale, Mathf.Max(0, area.yMax - keyboardInset) * scale);
+            var size = safeSize = area.size * scale;
+            var visible = !offscreen && TouchScreenKeyboard.visible;
+            var keyboard = visible ? TouchScreenKeyboard.area : Rect.zero;
+            if (!visible || width != lastWidth || unobscuredHeight <= 0) unobscuredHeight = height;
+            var overlap = visible ? KeyboardOverlap(area, width, height, unobscuredHeight, keyboard) * scale : 0;
+            // Reserve room only inside the open sheet. The HUD and trigger are overlays.
+            menu?.SetKeyboard(visible, Mathf.Min(overlap, Mathf.Max(0, size.y - 124)));
+            lastKeyboard = keyboard;
             var span = Vector2.Max(Vector2.zero, size - new Vector2(BubbleSize, BubbleStackHeight));
             if (dragPointer < 0) bubblePosition = DebugPrefs.Read(DebugPrefs.Key("bubble-dragged"), false) ? Vector2.Scale(span, new Vector2(DebugPrefs.Read(DebugPrefs.Key("bubble-x"), 0f), DebugPrefs.Read(DebugPrefs.Key("bubble-y"), 0f))) : Anchor(config.bubbleAnchor, size, new Vector2(BubbleSize, BubbleStackHeight), config.bubbleOffset);
             bubblePosition = new(Mathf.Clamp(bubblePosition.x, 0, span.x), Mathf.Clamp(bubblePosition.y, 0, span.y)); PositionBubble();
             PositionStats(hud, config.statsAnchor, config.statsOffset, size);
             lastSafe = Screen.safeArea; lastWidth = Screen.width; lastHeight = Screen.height;
-            keyboardVisible = TouchScreenKeyboard.visible;
+            keyboardVisible = visible;
         }
         internal static void PositionStats(Label label, DebugAnchor anchor, Vector2 offset, Vector2 size) {
             // Constrain the actual edge, not the width of the previous sample.
@@ -249,10 +266,7 @@ namespace RiseOn.Debug {
                 menu.style.display = menuOn ? DisplayStyle.Flex : DisplayStyle.None; menu.style.opacity = menuOn ? 1 : 0;
                 menu.SetEnabled(menuOn && !globalHidden); menu.pickingMode = menuOn && !globalHidden ? PickingMode.Position : PickingMode.Ignore;
             }
-            bool statsOn = statsVisible && !capturing && !globalHidden;
-            hud.style.display = statsOn ? DisplayStyle.Flex : DisplayStyle.None; hud.style.opacity = statsOn ? 1 : 0;
-            hud.SetEnabled(false); hud.pickingMode = PickingMode.Ignore;
-            if (!statsOn) { stats?.Dispose(); stats = null; } else stats ??= new DebugStats();
+            RefreshStats();
             bool toggleOn = config.showVisibilityToggle && surface && !startupCapture;
             visibilityRail.style.display = toggleOn ? DisplayStyle.Flex : DisplayStyle.None;
             visibilityRail.pickingMode = PickingMode.Ignore; visibilityRail.SetEnabled(toggleOn);
@@ -272,6 +286,7 @@ namespace RiseOn.Debug {
             menu.style.display = DisplayStyle.Flex; menu.style.opacity = 0;
             menu.pickingMode = PickingMode.Ignore; menu.SetEnabled(false);
             safe.Add(menu);
+            RefreshGeometry();
             menuLayoutWarmup = StartCoroutine(WarmMenuLayout(menu));
         }
         private IEnumerator WarmMenuLayout(VisualElement cached) {
@@ -359,7 +374,14 @@ namespace RiseOn.Debug {
         }
         internal void SetStats(bool visible) {
             statsVisible = visible && DebugSdk.IsEnabled(DebugFeature.Performance);
-            RefreshVisibility();
+            if (statsMotion.IsActive()) statsMotion.Cancel();
+            RefreshStats();
+        }
+        private void RefreshStats() {
+            bool statsOn = statsVisible && !capturing && !globalHidden;
+            hud.style.display = statsOn ? DisplayStyle.Flex : DisplayStyle.None; hud.style.opacity = statsOn ? 1 : 0;
+            hud.SetEnabled(false); hud.pickingMode = PickingMode.Ignore;
+            if (!statsOn) { stats?.Dispose(); stats = null; } else stats ??= new DebugStats();
         }
         internal void Capture(bool active) {
             if (capturing == active) return;
@@ -379,8 +401,10 @@ namespace RiseOn.Debug {
         private void Update() {
             if (!initialized) return;
             if (Time.unscaledTime >= nextThemeCheck) { nextThemeCheck = Time.unscaledTime + .25f; RefreshTheme(); }
-            if (lastSafe != Screen.safeArea || lastWidth != Screen.width || lastHeight != Screen.height || TouchScreenKeyboard.visible || keyboardVisible) RefreshGeometry();
-            if (stats != null && stats.Sample(Time.unscaledDeltaTime, config.statsInterval, out var text)) { SetStatsText(hud, text); RefreshGeometry(); }
+            bool visible = panel.targetTexture == null && TouchScreenKeyboard.visible;
+            if (lastSafe != Screen.safeArea || lastWidth != Screen.width || lastHeight != Screen.height ||
+                visible != keyboardVisible || (visible && lastKeyboard != TouchScreenKeyboard.area)) RefreshGeometry();
+            if (stats != null && stats.Sample(Time.unscaledDeltaTime, config.statsInterval, out var text)) SetStatsText(hud, text);
             // A clean Marketing launch can only be restored by an explicit SDK call.
             if (startupCapture || globalHidden) return;
             if (Touchscreen.current != null) {

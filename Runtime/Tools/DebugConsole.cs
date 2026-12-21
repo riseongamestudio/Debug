@@ -40,7 +40,7 @@ namespace RiseOn.Debug {
             }
         }
 
-        internal static VisualElement Create() {
+        internal static VisualElement Create(DebugMenu.Sheet sheet = null) {
             var root = new VisualElement(); root.AddToClassList("debug-console");
             var workspace = new VisualElement(); workspace.AddToClassList("debug-console-workspace"); root.Add(workspace);
             var inspector = new ScrollView { name = "debug-console-inspector", horizontalScrollerVisibility = ScrollerVisibility.Hidden };
@@ -61,6 +61,8 @@ namespace RiseOn.Debug {
             var merge = DebugIcon.Create("debug-log-collapse", DebugIcon.Mark.Collapse, "Group identical logs", null);
             var tail = DebugIcon.Create("debug-log-follow", DebugIcon.Mark.Follow, "Follow latest logs", null);
             toolbar.Add(merge); toolbar.Add(tail);
+            var done = DebugIcon.Create("debug-log-done", DebugIcon.Mark.Check, "Finish search", () => search.Blur());
+            done.AddToClassList("debug-log-done"); toolbar.Add(done);
             var filters = new VisualElement(); filters.AddToClassList("debug-console-filters"); inspector.Add(filters);
             var severity = new PopupField<string>("Severity", new List<string> { "All", "Log", "Warning", "Errors", "Error", "Assert", "Exception" }, 0);
             severity.name = "debug-log-severity"; severity.AddToClassList("debug-field"); filters.Add(severity);
@@ -91,7 +93,24 @@ namespace RiseOn.Debug {
             });
             actions.Add(clear); actions.Add(copy); actions.Add(export);
             void ShowStatus(string value) { status.text = value; status.style.display = DisplayStyle.Flex; }
+            bool typing = false;
+            if (sheet != null) sheet.LogKeyboardChanged = visible => {
+                typing = visible;
+                // Keep the focused TextField mounted. Never reparent it or clear
+                // selection when Android animates the IME through a height breakpoint.
+                inspector.verticalScrollerVisibility = visible ? ScrollerVisibility.Hidden : ScrollerVisibility.Auto;
+                disclosure.style.display = !visible && selected != 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                if (visible) {
+                    root.RemoveFromClassList("debug-console-side");
+                    inspector.style.height = 44;
+                    inspector.scrollOffset = Vector2.zero;
+                } else {
+                    inspector.style.height = StyleKeyword.Auto;
+                    root.schedule.Execute(Fit);
+                }
+            };
             void Fit() {
+                if (typing) return;
                 var available = root.contentRect.height - actions.layout.height;
                 if (!float.IsFinite(available) || available <= 0) return;
                 bool side = available < 320;
@@ -157,7 +176,9 @@ namespace RiseOn.Debug {
                 selected = entry.Id; SetFollow(false);
                 disclosure.text = entry.Type + "   " + entry.Time.ToLocalTime().ToString("HH:mm:ss.fff");
                 details.SetValueWithoutNotify(string.IsNullOrEmpty(entry.Stack) ? entry.Message : entry.Message + "\n\n" + entry.Stack);
-                disclosure.style.display = DisplayStyle.Flex; disclosure.value = true; copy.SetEnabled(true);
+                disclosure.style.display = typing ? DisplayStyle.None : DisplayStyle.Flex;
+                disclosure.value = true; copy.SetEnabled(true);
+                if (typing) search.Blur();
             }
             list.selectionChanged += values => {
                 if (values.FirstOrDefault() is DebugLogRow row) Select(row);
