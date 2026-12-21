@@ -115,6 +115,7 @@ namespace RiseOn.Debug.Tests {
                 var search = menu.Q<TextField>("debug-log-search");
                 var list = menu.Q<ListView>("debug-log-list");
                 var detail = menu.Q<TextField>("debug-log-text");
+                Assert.IsTrue(search.hideMobileInput, "The keyboard must not open a second text entry over the log list.");
                 search.value = marker;
                 yield return new WaitForSecondsRealtime(.3f);
                 list.SetSelection(0);

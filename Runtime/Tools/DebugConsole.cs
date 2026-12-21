@@ -46,7 +46,24 @@ namespace RiseOn.Debug {
             var inspector = new ScrollView { name = "debug-console-inspector", horizontalScrollerVisibility = ScrollerVisibility.Hidden };
             inspector.AddToClassList("debug-console-inspector"); workspace.Add(inspector);
             var toolbar = new VisualElement(); toolbar.AddToClassList("debug-log-tools"); inspector.Add(toolbar);
-            var search = new TextField { name = "debug-log-search" };
+            var search = new TextField { name = "debug-log-search", hideMobileInput = true };
+            // Back cancels the platform edit and UI Toolkit restores the pre-focus
+            // text. Log search is a live filter, so keep the last actual edit,
+            // including an intentional clear, until the field loses focus.
+            string mobileQuery = null;
+            search.RegisterCallback<InputEvent>(evt => {
+                if (search.touchScreenKeyboard != null) mobileQuery = evt.newData;
+            }, TrickleDown.TrickleDown);
+            search.RegisterCallback<FocusOutEvent>(_ => {
+                var query = mobileQuery;
+                mobileQuery = null;
+                if (query != null && query != search.value) search.value = query;
+            });
+            void FinishSearch() {
+                var keyboard = search.touchScreenKeyboard;
+                if (keyboard != null) keyboard.active = false;
+                search.Blur();
+            }
             search.textEdition.placeholder = "Search logs and stack";
             search.AddToClassList("debug-search"); toolbar.Add(search);
             var view = new DebugLogView();
@@ -61,7 +78,7 @@ namespace RiseOn.Debug {
             var merge = DebugIcon.Create("debug-log-collapse", DebugIcon.Mark.Collapse, "Group identical logs", null);
             var tail = DebugIcon.Create("debug-log-follow", DebugIcon.Mark.Follow, "Follow latest logs", null);
             toolbar.Add(merge); toolbar.Add(tail);
-            var done = DebugIcon.Create("debug-log-done", DebugIcon.Mark.Check, "Finish search", () => search.Blur());
+            var done = DebugIcon.Create("debug-log-done", DebugIcon.Mark.Check, "Finish search", FinishSearch);
             done.AddToClassList("debug-log-done"); toolbar.Add(done);
             var filters = new VisualElement(); filters.AddToClassList("debug-console-filters"); inspector.Add(filters);
             var severity = new PopupField<string>("Severity", new List<string> { "All", "Log", "Warning", "Errors", "Error", "Assert", "Exception" }, 0);
@@ -178,7 +195,7 @@ namespace RiseOn.Debug {
                 details.SetValueWithoutNotify(string.IsNullOrEmpty(entry.Stack) ? entry.Message : entry.Message + "\n\n" + entry.Stack);
                 disclosure.style.display = typing ? DisplayStyle.None : DisplayStyle.Flex;
                 disclosure.value = true; copy.SetEnabled(true);
-                if (typing) search.Blur();
+                if (typing) FinishSearch();
             }
             list.selectionChanged += values => {
                 if (values.FirstOrDefault() is DebugLogRow row) Select(row);
@@ -203,7 +220,8 @@ namespace RiseOn.Debug {
                 int top = Mathf.FloorToInt(offset / list.fixedItemHeight);
                 long anchor = offset > 0 && top >= 0 && top < view.Rows.Count ? view.Rows[top].Entry.Id : 0;
                 var rowsVersion = view.RowsVersion;
-                if (!view.Refresh(buffer, search.value, severity.value, collapse)) return;
+                var query = mobileQuery ?? search.value;
+                if (!view.Refresh(buffer, query, severity.value, collapse)) return;
                 bool rowsChanged = rowsVersion != view.RowsVersion;
                 if (rowsChanged) {
                     var match = selected == 0 ? -1 : view.IndexOf(selected);
@@ -223,7 +241,7 @@ namespace RiseOn.Debug {
                 long omitted = buffer.Dropped;
                 dropped.style.display = omitted > 0 ? DisplayStyle.Flex : DisplayStyle.None;
                 if (omitted > 0) dropped.text = "Dropped " + omitted + " older logs";
-                empty.text = (view.InfoCount + view.WarningCount + view.ErrorCount == 0 && string.IsNullOrEmpty(search.value))
+                empty.text = (view.InfoCount + view.WarningCount + view.ErrorCount == 0 && string.IsNullOrEmpty(query))
                     ? "No logs yet." : "No matching logs.";
                 empty.style.display = view.Rows.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
                 if (follow && rowsChanged) list.schedule.Execute(ScrollToLatest);

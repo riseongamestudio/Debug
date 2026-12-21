@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [5.0.19] - 2026-12-21
+
+- Keep the live log filter when Android Back dismisses the keyboard, including when the search was cleared.
+- Use the log search field as the single input and dismiss the keyboard when finishing a search.
+
 ## [5.0.18] - 2026-12-21
 
 - Keep Log search and its Done button above the software keyboard. Preserve the full-width results, filter and selected details when the keyboard resizes or closes.
