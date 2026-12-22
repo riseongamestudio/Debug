@@ -1,6 +1,6 @@
 # Debug Contribution
 
-Author/reviewer reads [RiseOn rules]( https://github.com/riseongamestudio/upm/blob/f1e29294282e631523e2fdf76ae2eb377dcba9ce/CONTRIBUTING.md ). C# uses BOM/CRLF, not final newline; comments American English, const PascalCase, fields lowerCamelCase, minimum public. All Odin asmdef gates except Requirements. No shim/fallback-success, no SDK/game editing other than explicit operations.
+Author/reviewer reads [RiseOn rules]( https://github.com/riseongamestudio/upm/blob/422b91cb6ffd30371ef12b862f6ba5b99ddd7e7a/CONTRIBUTING.md ). C# uses BOM/CRLF, not final newline; comments American English, const PascalCase, fields lowerCamelCase, minimum public. All Odin asmdef gates except Requirements. No shim/fallback-success, no SDK/game editing other than explicit operations.
 
 Require Unity **6000.7.0f1 or newer**, Python 3.11+, Git and licensed Odin Inspector. The sole package is `com.riseon.debug` in namespace `RiseOn.Debug`. Earlier Unity versions are unsupported.
 
