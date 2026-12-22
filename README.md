@@ -40,7 +40,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.debug": "5.1.0"
+    "com.riseon.debug": "5.2.0"
   }
 }
 ```

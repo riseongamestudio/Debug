@@ -1,6 +1,6 @@
 # Change history
 
-## [Unreleased]
+## [5.2.0] - 2026-12-23
 
 - An incomplete setup no longer stops Play Mode: it logs a warning that names the settings page. Player builds still fail.
 ## [5.1.0] - 2026-12-22
