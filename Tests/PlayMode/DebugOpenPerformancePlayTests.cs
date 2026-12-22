@@ -175,7 +175,8 @@ namespace RiseOn.Debug.Tests {
                         var menu = scope.root.Q("debug-menu");
                         yield return WaitFor(() => IsFullyVisible(menu), "menu visible for pixels");
                         yield return SettlePanel();
-                        SavePixels(target, output, theme + "-menu", hud, scope.root, clearReference, pixelChecks);
+                        // The open menu covers the stats on a phone.
+                        SavePixels(target, output, theme + "-menu", clearReference: clearReference, deferredChecks: pixelChecks);
                         Submit(menu.Q<Button>("debug-close"));
                         yield return WaitFor(() => menu.resolvedStyle.display == DisplayStyle.None, "close before toggle pixels");
                         var toggle = scope.root.Q<Button>("debug-visibility-toggle");
