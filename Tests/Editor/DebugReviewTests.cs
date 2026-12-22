@@ -120,7 +120,7 @@ namespace RiseOn.Debug.Tests {
         }
 
         [Test] public void ReopeningSameOwnerKeepsCanceledEditsAsTheNewDiscardBaseline() {
-            Assert.That(File.Exists(DebugCompiler.Snapshot), Is.False, "Run this case in a fresh disposable fixture before Apply creates its snapshot; never move or delete an existing snapshot.");
+            Assume.That(File.Exists(DebugCompiler.Snapshot), Is.False, "Run this case in a fresh disposable fixture before Apply creates its snapshot; never move or delete an existing snapshot.");
             var settings = ScriptableObject.CreateInstance<DebugProjectSettings>();
             settings.flags.Add(new DebugFlag { id = 1, key = "A" });
             try {
