@@ -12,6 +12,8 @@ using UnityEngine.InputSystem.LowLevel;
 using MouseButton = UnityEngine.InputSystem.LowLevel.MouseButton;
 
 namespace RiseOn.Debug.Tests {
+    // Without this a project that has Bootstrap shows its startup dialogs over the tests.
+    [PrebuildSetup("RiseOn.Bootstrap.Testing.BootTestSetup")]
     public class DebugPlayTests {
         private static IEnumerator WaitForClosedMenu(VisualElement root) {
             // IsOpen changes at the start of the fade. Its children can still be picked until display becomes None.

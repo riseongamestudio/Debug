@@ -12,6 +12,8 @@ using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
 namespace RiseOn.Debug.Tests {
+    // Without this a project that has Bootstrap shows its startup dialogs over the tests.
+    [PrebuildSetup("RiseOn.Bootstrap.Testing.BootTestSetup")]
     public sealed class DebugOpenPerformancePlayTests {
         [Serializable] private sealed class OpenSample {
             public string theme, opening, activation = "NavigationSubmitEvent";
@@ -379,7 +381,7 @@ namespace RiseOn.Debug.Tests {
         }
         private static string OutputDirectory() {
             var root = Environment.GetEnvironmentVariable("RISEON_DEBUG_PERF_EVIDENCE");
-            if (string.IsNullOrWhiteSpace(root)) root = Path.Combine(TestContext.CurrentContext.WorkDirectory, "DebugOpenEvidence");
+            if (string.IsNullOrWhiteSpace(root)) root = Path.Combine(Application.temporaryCachePath, "DebugOpenEvidence");
             var path = Path.Combine(root, TestContext.CurrentContext.Test.Name);
             Directory.CreateDirectory(path); return path;
         }
