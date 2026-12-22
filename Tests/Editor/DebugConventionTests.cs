@@ -38,7 +38,7 @@ namespace RiseOn.Debug.Tests {
         }
         [Test] public void PlayerLayoutReportsOldContractAndMissingCurrentCategorySeparately() {
             var player = new DebugElementInfo("Old:Reset", "Reset progress", "Old", "Action", _ => new Button(), null, null, null);
-            var old = JsonUtility.FromJson<DebugLayout>("{\"tabs\":[],\"bindings\":[]}");
+            var old = JsonUtility.FromJson<DebugLayout>("{\"groups\":[],\"bindings\":[]}");
             Assert.That(old.appliedVersion, Is.Zero);
             Assert.That(Assert.Throws<InvalidOperationException>(() => old.Category(player)).Message, Does.Contain(DebugApply.OlderSettings));
             old.appliedVersion = DebugApply.Version;

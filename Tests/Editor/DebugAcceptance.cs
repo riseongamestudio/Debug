@@ -22,7 +22,7 @@ namespace RiseOn.Debug.Tests {
                 settings.flags.Add(new DebugFlag { key = "TesterOnly", condition = new BuildTypeIs { type = DebugBuildType.Tester } });
                 settings.flags.Add(new DebugFlag { key = "MarketingOnly", condition = new BuildTypeIs { type = DebugBuildType.Marketing } });
             }
-            if (settings.tools.layout.tabs.Count is 0) settings.tools.layout.tabs.Add(new DebugTab { label = "Controls", groups = new() { new DebugGroup { label = "Fixture", rows = new() { new DebugRow() } } } });
+            if (settings.tools.layout.groups.Count is 0) settings.tools.layout.groups.Add(new DebugGroup { label = "Fixture", rows = new() { new DebugRow() } });
             DebugCompiler.Apply(settings);
             AssetDatabase.SaveAssets();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

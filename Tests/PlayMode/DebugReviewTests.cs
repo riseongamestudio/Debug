@@ -445,61 +445,54 @@ namespace RiseOn.Debug.Tests {
             Assert.That(live, Is.Zero); Assert.That(disposed, Is.EqualTo(factories));
         }
 
-        [UnityTest] public IEnumerator NarrowPreviewRevealsInitialAndProgrammaticallySelectedTabs() {
+        [UnityTest] public IEnumerator FixedTabsStayVisibleAndDistinctAtPhoneWidth() {
             if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
-            var layout = new DebugLayout { tabs = new() {
-                new DebugTab { id = "first", label = "Player tools" }, new DebugTab { id = "middle", label = "Diagnostics" },
-                new DebugTab { id = "last", label = "Localization" }
-            } };
-            var menu = DebugMenu.Render(layout, true, initialSelection: "others");
-            menu.style.width = 280; menu.style.right = StyleKeyword.Auto;
-            DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(menu);
-            var rail = menu.Q<ScrollView>(className: "debug-tabs");
+            using var prefs = new MenuPreferences();
+            var menu = DebugMenu.Render(new DebugLayout(), false, initialSelection: "game");
+            var holder = new VisualElement { style = { position = Position.Absolute, width = 300, height = 568 } };
+            holder.Add(menu);
+            DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(holder);
             try {
-                yield return new WaitForSecondsRealtime(.35f);
-                Assert.That(menu.Q<Button>("tab-button:others").worldBound.xMax - menu.Q<Button>("tab-button:first").worldBound.xMin, Is.GreaterThan(rail.contentViewport.worldBound.width));
-                CheckVisible("others");
-                Press(menu.Q<Button>("tab-button:first")); yield return new WaitForSecondsRealtime(.4f);
-                CheckVisible("first");
-                Press(menu.Q<Button>("tab-button:last")); yield return new WaitForSecondsRealtime(.4f);
-                CheckVisible("last");
-                menu.style.width = 230; yield return new WaitForSecondsRealtime(.35f);
-                CheckVisible("last");
-            } finally { menu.RemoveFromHierarchy(); }
-            void CheckVisible(string id) {
-                var tab = menu.Q<Button>("tab-button:" + id);
-                Assert.That(tab.ClassListContains("selected"), Is.True);
-                Assert.That(tab.worldBound.width, Is.GreaterThan(0));
-                Assert.That(tab.worldBound.height, Is.GreaterThanOrEqualTo(40));
-                Assert.That(tab.worldBound.yMin, Is.GreaterThanOrEqualTo(rail.contentViewport.worldBound.yMin - 1));
-                Assert.That(tab.worldBound.yMax, Is.LessThanOrEqualTo(rail.contentViewport.worldBound.yMax + 1));
-                Assert.That(tab.worldBound.xMin, Is.GreaterThanOrEqualTo(rail.contentViewport.worldBound.xMin - 1));
-                Assert.That(tab.worldBound.xMax, Is.LessThanOrEqualTo(rail.contentViewport.worldBound.xMax + 1));
-            }
+                yield return null; yield return null;
+                var buttons = menu.Q(className: "debug-navigation").Query<Button>().ToList();
+                var utilities = menu.Q(className: "debug-utilities");
+                Assert.That(menu.Q(className: "debug-tabs").childCount, Is.EqualTo(3));
+                Assert.That(utilities.childCount, Is.EqualTo(DebugSdk.IsEnabled(DebugFeature.Console) ? 2 : 1));
+                Assert.That(buttons.Select(b => b.Q<DebugIcon>().Shape).Distinct().Count(), Is.EqualTo(buttons.Count));
+                var edge = menu.worldBound.xMin;
+                foreach (var button in buttons) {
+                    Assert.That(button.text, Is.Null.Or.Empty);
+                    Assert.That(button.tooltip, Is.Not.Null.And.Not.Empty);
+                    Assert.That(button.worldBound.width, Is.GreaterThanOrEqualTo(40));
+                    Assert.That(button.worldBound.xMin, Is.GreaterThanOrEqualTo(edge - 1));
+                    edge = button.worldBound.xMax;
+                }
+                Assert.That(edge, Is.LessThanOrEqualTo(menu.worldBound.xMax));
+            } finally { holder.RemoveFromHierarchy(); }
         }
 
         [UnityTest] public IEnumerator TabFadeUsesUnscaledTimeAndLatestSelectionWithoutDetachingContent() {
             if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
-            var layout = new DebugLayout { tabs = new() { new DebugTab { id = "review-a" }, new DebugTab { id = "review-b" }, new DebugTab { id = "review-c" } } };
-            var menu = DebugMenu.Render(layout, false, initialSelection: "review-a");
+            var layout = new DebugLayout();
+            var menu = DebugMenu.Render(layout, false, initialSelection: "game");
             DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(menu);
-            var detached = 0; menu.Q("review-a").RegisterCallback<DetachFromPanelEvent>(_ => ++detached);
+            var detached = 0; menu.Q("game").RegisterCallback<DetachFromPanelEvent>(_ => ++detached);
             var content = menu.Q(className: "debug-content");
-            Assert.That(content, Is.SameAs(menu.Q("review-a").parent), "The animation must own the shared tab viewport.");
+            Assert.That(content, Is.SameAs(menu.Q("game").parent), "The animation must own the shared tab viewport.");
             var previous = Time.timeScale;
             try {
                 yield return null; Time.timeScale = 0;
-                Press(menu.Q<Button>("tab-button:review-b"));
-                Assert.That(menu.Q("review-a").style.display.value, Is.EqualTo(DisplayStyle.Flex));
+                Press(menu.Q<Button>("tab-button:pinned"));
+                Assert.That(menu.Q("game").style.display.value, Is.EqualTo(DisplayStyle.Flex));
                 Assert.That(content.enabledSelf, Is.False);
                 yield return new WaitForSecondsRealtime(.06f);
                 Assert.That(content.style.opacity.value, Is.InRange(.001f, .999f));
-                Press(menu.Q<Button>("tab-button:review-a"));
-                Press(menu.Q<Button>("tab-button:review-c"));
+                Press(menu.Q<Button>("tab-button:game"));
+                Press(menu.Q<Button>("tab-button:others"));
                 yield return new WaitForSecondsRealtime(.45f);
-                Assert.That(menu.Q("review-a").style.display.value, Is.EqualTo(DisplayStyle.None));
-                Assert.That(menu.Q("review-b").style.display.value, Is.EqualTo(DisplayStyle.None));
-                Assert.That(menu.Q("review-c").style.display.value, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(menu.Q("game").style.display.value, Is.EqualTo(DisplayStyle.None));
+                Assert.That(menu.Q("pinned").style.display.value, Is.EqualTo(DisplayStyle.None));
+                Assert.That(menu.Q("others").style.display.value, Is.EqualTo(DisplayStyle.Flex));
                 Assert.That(content.style.opacity.value, Is.EqualTo(1).Within(.001f));
                 Assert.That(content.enabledSelf, Is.True); Assert.That(detached, Is.Zero);
             } finally { Time.timeScale = previous; menu.RemoveFromHierarchy(); }
@@ -509,19 +502,130 @@ namespace RiseOn.Debug.Tests {
             if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
             var repaints = 0; var calls = 0;
             DebugCatalog.RegisterGenerated("Review.Preview", "Preview", "Review", "Element", preview => { if (!preview) ++calls; return new Label("Preview"); }, () => { ++calls; return DebugResult.Success(); }, null, "Review");
-            var layout = new DebugLayout { tabs = new() { new DebugTab { id = "preview-a" }, new DebugTab { id = "preview-b" } } };
-            var menu = DebugMenu.Render(layout, true, initialSelection: "preview-a", repaint: () => ++repaints);
+            var layout = new DebugLayout();
+            var menu = DebugMenu.Render(layout, true, initialSelection: "game", repaint: () => ++repaints);
             DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(menu);
             try {
                 yield return null;
-                Press(menu.Q<Button>("tab-button:preview-b")); yield return new WaitForSecondsRealtime(.5f);
+                Press(menu.Q<Button>("tab-button:others")); yield return new WaitForSecondsRealtime(.5f);
                 Assert.That(repaints, Is.GreaterThan(2)); Assert.That(calls, Is.Zero);
-                Assert.That(menu.Q("preview-b").style.display.value, Is.EqualTo(DisplayStyle.Flex));
-                Press(menu.Q<Button>("tab-button:preview-a")); yield return new WaitForSecondsRealtime(.04f);
-                Press(menu.Q<Button>("tab-button:preview-b")); yield return new WaitForSecondsRealtime(.4f);
-                Assert.That(menu.Q("preview-b").style.display.value, Is.EqualTo(DisplayStyle.Flex));
-                Press(menu.Q<Button>("tab-button:preview-a")); yield return new WaitForSecondsRealtime(.04f);
+                Assert.That(menu.Q("others").style.display.value, Is.EqualTo(DisplayStyle.Flex));
+                Press(menu.Q<Button>("tab-button:game")); yield return new WaitForSecondsRealtime(.04f);
+                Press(menu.Q<Button>("tab-button:others")); yield return new WaitForSecondsRealtime(.4f);
+                Assert.That(menu.Q("others").style.display.value, Is.EqualTo(DisplayStyle.Flex));
+                Press(menu.Q<Button>("tab-button:game")); yield return new WaitForSecondsRealtime(.04f);
             } finally { menu.RemoveFromHierarchy(); }
+        }
+
+        [UnityTest] public IEnumerator CommandKeypadsMatchDeclaredValuesAndDigitsKeepLeadingZeros() {
+            if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
+            var id = DebugWidgets.Input<int>("Level", "Review.LevelId", null, true);
+            Assert.That(id.Element.Q<IntegerField>().keyboardType, Is.EqualTo(TouchScreenKeyboardType.NumberPad));
+            var signed = DebugWidgets.Input<int>("Delta", "Review.Delta", null, true, DebugInputKind.Integer);
+            Assert.That(signed.Element.Q<IntegerField>().keyboardType, Is.EqualTo(TouchScreenKeyboardType.NumbersAndPunctuation));
+            var scale = DebugWidgets.Input<float>("Scale", "Review.Scale", null, true, DebugInputKind.Decimal);
+            Assert.That(scale.Element.Q<FloatField>().keyboardType, Is.EqualTo(TouchScreenKeyboardType.DecimalPad));
+            var code = DebugWidgets.Input<string>("Code", "Review.Code", null, false, DebugInputKind.Digits);
+            var field = code.Element.Q<TextField>();
+            Assert.That(field.keyboardType, Is.EqualTo(TouchScreenKeyboardType.NumberPad));
+            DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(code.Element);
+            try {
+                yield return null;
+                field.value = "0023"; field.value = "12x";
+                Assert.That(field.value, Is.EqualTo("0023")); Assert.That(code.Value, Is.EqualTo("0023"));
+            } finally { code.Element.RemoveFromHierarchy(); PlayerPrefs.DeleteKey(DebugPrefs.Key("form:Review.Code")); }
+            var option = DebugWidgets.Option<string>("Code", () => "", _ => { }, null, null, null, null, true, DebugInputKind.Digits);
+            Assert.That(option.Q<TextField>().keyboardType, Is.EqualTo(TouchScreenKeyboardType.NumberPad));
+        }
+
+        [UnityTest] public IEnumerator CommandRowSubmitsTheCurrentIdOnlyOnceAndRespectsConfirmation() {
+            if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
+            using var prefs = new MenuPreferences();
+            const string key = "Review.SingleLevel";
+            var calls = 0; var last = -1;
+            DebugCatalog.RegisterGenerated(key, "Play level", "Review", "Form", preview => {
+                var form = new VisualElement();
+                var input = DebugWidgets.Input<int>("level", key, null, preview);
+                form.Add(input.Element);
+                form.Add(DebugWidgets.Action("Play level", key, () => {
+                    ++calls; last = input.Value; return Task.FromResult(DebugResult.Success());
+                }, null, "Play this level?", preview));
+                return form;
+            }, null, null, "Review");
+            var holder = new VisualElement { style = { position = Position.Absolute, width = 320, height = 680 } };
+            var menu = DebugMenu.Render(new DebugLayout(), false, initialSelection: "others");
+            holder.Add(menu);
+            DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(holder);
+            try {
+                yield return null; yield return null;
+                var cell = menu.Q(key);
+                var field = cell.Q<IntegerField>();
+                var play = cell.Q<Button>(className: "debug-action");
+                var pin = cell.Q<Button>("debug-pin:" + key);
+                Assert.That(cell.Q(className: "debug-tool-label"), Is.Null);
+                Assert.That(field.worldBound.center.y, Is.EqualTo(play.worldBound.center.y).Within(2));
+                Assert.That(pin.worldBound.center.y, Is.EqualTo(play.worldBound.center.y).Within(2));
+                Assert.That(field.worldBound.xMax, Is.LessThanOrEqualTo(play.worldBound.xMin));
+                Assert.That(play.worldBound.xMax, Is.LessThanOrEqualTo(pin.worldBound.xMin));
+                field.Focus(); yield return null; field.value = 23;
+                using (var enter = KeyDownEvent.GetPooled(new Event { type = EventType.KeyDown, keyCode = KeyCode.Return })) {
+                    enter.target = field; field.SendEvent(enter);
+                }
+                yield return null;
+                Assert.IsFalse(menu.IsEditing(field));
+                Assert.That(calls, Is.Zero);
+                Assert.That(cell.Q(className: "debug-confirmation").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Press(cell.Q<Button>("debug-confirm:" + key));
+                Assert.That((calls, last), Is.EqualTo((1, 23)));
+                field.Focus(); yield return null; field.value = 47;
+                Press(play); yield return null;
+                Assert.IsFalse(menu.IsEditing(field));
+                Press(cell.Q<Button>("debug-cancel:" + key));
+                Assert.That(calls, Is.EqualTo(1));
+                Press(play); Press(cell.Q<Button>("debug-confirm:" + key));
+                Assert.That((calls, last), Is.EqualTo((2, 47)));
+            } finally { holder.RemoveFromHierarchy(); PlayerPrefs.DeleteKey(DebugPrefs.Key("form:" + key)); }
+        }
+
+        [UnityTest] public IEnumerator ButtonGridRespectsColumnLimitAndEachTabHasItsOwnSearch() {
+            if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
+            using var prefs = new MenuPreferences();
+            var row = new DebugRow { columns = 2 };
+            foreach (var label in new[] { "Next", "Prev", "Reset", "Reload" }) {
+                var key = "Review.Grid." + label;
+                row.elements.Add(key);
+                DebugCatalog.RegisterGenerated(key, label, "Review", "Action", p =>
+                    DebugWidgets.Action(label, key, () => Task.FromResult(DebugResult.Success()), null, null, p), null, null, "Review");
+            }
+            var layout = new DebugLayout { groups = new() { new DebugGroup { rows = new() { row } } } };
+            Assert.IsEmpty(layout.Validate());
+            var menu = DebugMenu.Render(layout, false, initialSelection: "game");
+            var holder = new VisualElement { style = { position = Position.Absolute, width = 640, height = 650 } };
+            holder.Add(menu); DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(holder);
+            try {
+                for (int i = 0; i < 5; i++) yield return null;
+                var buttons = row.elements.Select(k => menu.Q(k).Q<Button>(className: "debug-action")).ToArray();
+                Assert.That(buttons[0].worldBound.y, Is.EqualTo(buttons[1].worldBound.y).Within(1));
+                Assert.That(buttons[2].worldBound.yMin, Is.GreaterThanOrEqualTo(buttons[0].worldBound.yMax));
+                Assert.That(buttons[3].worldBound.x, Is.EqualTo(buttons[1].worldBound.x).Within(1));
+                Assert.That(menu.worldBound.yMin - holder.worldBound.yMin, Is.EqualTo(8).Within(1));
+                Assert.That(menu.ToolSearch.worldBound.yMin, Is.GreaterThanOrEqualTo(menu.Q(className: "debug-tabs").worldBound.yMax - 1));
+                Assert.That(menu.Q<Button>("tab-button:pinned").tooltip, Is.EqualTo("Pinned"));
+                var utilities = menu.Q(className: "debug-utilities");
+                Assert.IsTrue(utilities.Contains(menu.Q<Button>("tab-button:info")));
+                if (DebugSdk.IsEnabled(DebugFeature.Console)) {
+                    var logs = menu.Q<Button>("tab-button:console");
+                    Assert.IsTrue(utilities.Contains(logs));
+                    Assert.That(logs.Q<DebugIcon>().Shape, Is.EqualTo(DebugIcon.Mark.Log));
+                }
+                menu.ToolSearch.value = "Reload";
+                Press(menu.Q<Button>("tab-button:others"));
+                Assert.That(menu.ToolSearch.value, Is.Empty);
+                Press(menu.Q<Button>("tab-button:game"));
+                Assert.That(menu.ToolSearch.value, Is.EqualTo("Reload"));
+                Press(menu.Q<Button>("tab-button:info")); yield return null;
+                Assert.That(menu.ToolSearch.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            } finally { holder.RemoveFromHierarchy(); }
         }
 
         private static void Press(Button button) {

@@ -4,7 +4,7 @@ Keep developer tools in a separate assembly that references `RiseOn.Debug.Tools`
 
 After adding or changing declarations, click **Apply flags and tools** and build through `DebugBuild.BuildPlayer`. The build keeps generated registration methods even if a scene has no reference to the package. You do not need to add an assembly attribute or reference a command class from gameplay. Rebuild the Player to pick up this change.
 
-To check a command on the device, select its configured tab or **Others** for an unplaced command, then search by label or category. Search filters tools without switching tabs. A pinned command appears in **Pinned**. Clear the filter, check the selected tab and expand the matching group before diagnosing a missing command.
+The pin, controller and grid open **Pinned**, **Game** and **Others**. Game holds the groups and rows authored in Debug settings. Others groups unplaced commands by category. The document and information icons on the right open **Logs** and **Info**. Tools contribute commands to these fixed tabs. Each command tab remembers its own filter while the menu is alive.
 
 ```csharp
 using System.Collections.Generic;
@@ -40,6 +40,9 @@ Start each label with a verb. Leave the package name out of the label. **Apply f
 - Actions can return `void`, `DebugResult`, `Task` or `Task<DebugResult>`. Use zero or more parameters of type `bool`, `int`, `float`, `string` or enum.
 - Options use the same value types. A read-only property displays a label. Use Odin’s `PropertyRange` for a numeric range.
 - Use `DebugParameter(Choices = nameof(Provider))` for a parameter with a list of values. Return an `IReadOnlyList<DebugChoice<T>>` with unique, descriptive labels.
+- Enter a value and press the action button, Return or the mobile keyboard’s Done key to submit the form. Commands with confirmation still require a separate confirmation. Back cancels keyboard editing.
+- An integer requests a numeric keypad by default. Use `[DebugParameter(Input = DebugInputKind.Integer)] int delta` for signed input or `[DebugParameter(Input = DebugInputKind.Decimal)] float scale` for a decimal keypad. The platform determines which keys appear.
+- Use `[DebugParameter(Input = DebugInputKind.Digits)] string code` for a digits-only identifier that keeps leading zeros. The same setting works on writable options, for example `[DebugOption("Test code", Input = DebugInputKind.Digits)]`. A dropdown, slider, toggle or read-only option has no keyboard setting.
 - Avoid overloaded methods, generic methods, instance members, indexers and object graphs.
 
 Set `Availability = nameof(Ready)` to check a tool before reading its value or running it. The callback must be a parameterless static method that returns a `DebugResult`. Give an explanation when a tool is unavailable. An asynchronous action keeps its member key while the view changes. Exceptions and cancellation show a failure. There is no automatic timeout, retry or replay at startup.
@@ -48,7 +51,7 @@ Set `Availability = nameof(Ready)` to check a tool before reading its value or r
 
 A custom factory returns a `VisualElement`. Release subscriptions and other resources on `DetachFromPanelEvent`. Losing availability detaches the view. Pinning and unpinning recreate custom views, so keep any state you need outside the element. The Edit Mode preview does not call custom factories, accessors, actions or choice providers. Check custom content in Play Mode.
 
-Pin a tool to reach it from **Pinned**. Debug keeps the form inputs and action identity across tab changes. Renaming a tab or group keeps its ID. Renaming a member can leave an orphaned placement. Reattach it in Project Settings. Device preferences never edit the project layout.
+Pin a tool to reach it from **Pinned**. Debug keeps the form inputs and action identity across tab changes. Renaming a group keeps its ID. Renaming a member can leave an orphaned placement. Reattach it in Project Settings. Device preferences never edit the project layout.
 
 Declare `DebugPreference<T>` as a static field with a default value inside a static partial class. Use the same scalar types as options. Debug scopes preferences to the app and build type, and uses member and schema identifiers for tool values. **Reset Debug preferences** clears Debug keys and refreshes the menu, including pinned tools and saved form values. It leaves game saves intact. Menu visibility, capture mode and action results do not persist between sessions.
 

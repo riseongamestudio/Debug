@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 namespace RiseOn.Debug {
     // A single 24-point drawing grid keeps the controls independent of font coverage.
     internal sealed class DebugIcon : VisualElement {
-        internal enum Mark { Close, Pin, Pinned, Clear, Copy, Export, Terminal, Info, Capture, Recenter, Reset, Check, Left, Right, Eye, EyeOff, Collapse, Follow, Warning, Error }
+        internal enum Mark { Close, Pin, Pinned, Clear, Copy, Export, Game, Others, Log, Info, Capture, Recenter, Reset, Check, Eye, EyeOff, Collapse, Follow, Warning, Error }
         private Mark shape;
         private Mark geometryShape;
         private Color geometryColor;
@@ -117,8 +117,24 @@ namespace RiseOn.Debug {
                     Start(12, 15); To(12, 3); Start(7, 8); To(12, 3); To(17, 8);
                     Start(4, 14); To(4, 20); To(20, 20); To(20, 14);
                     break;
-                case Mark.Terminal:
-                    Start(4, 6); To(10, 12); To(4, 18); Start(13, 18); To(20, 18);
+                case Mark.Game:
+                    Start(8, 5); To(16, 5);
+                    pen.BezierCurveTo(new Vector2(20, 5), new Vector2(21, 10), new Vector2(22, 16));
+                    pen.BezierCurveTo(new Vector2(22, 20), new Vector2(19, 21), new Vector2(16, 16));
+                    To(8, 16);
+                    pen.BezierCurveTo(new Vector2(5, 21), new Vector2(2, 20), new Vector2(2, 16));
+                    pen.BezierCurveTo(new Vector2(3, 10), new Vector2(4, 5), new Vector2(8, 5));
+                    Start(6, 11); To(10, 11); Start(8, 9); To(8, 13);
+                    Start(15, 12); To(15.5f, 12); Start(17, 9); To(17.5f, 9);
+                    break;
+                case Mark.Others:
+                    for (int x = 4; x <= 14; x += 10) for (int y = 4; y <= 14; y += 10) {
+                        Start(x, y); To(x + 6, y); To(x + 6, y + 6); To(x, y + 6); pen.ClosePath();
+                    }
+                    break;
+                case Mark.Log:
+                    Start(4, 3); To(20, 3); To(20, 21); To(4, 21); pen.ClosePath();
+                    Start(8, 8); To(16, 8); Start(8, 12); To(16, 12); Start(8, 16); To(13, 16);
                     break;
                 case Mark.Info:
                     Ring(9); Start(11, 11); To(12, 11); To(12, 16); Start(11, 16); To(14, 16);
@@ -140,12 +156,6 @@ namespace RiseOn.Debug {
                     break;
                 case Mark.Check:
                     Start(4, 12); To(10, 18); To(20, 6);
-                    break;
-                case Mark.Left:
-                    Start(15, 6); To(9, 12); To(15, 18);
-                    break;
-                case Mark.Right:
-                    Start(9, 6); To(15, 12); To(9, 18);
                     break;
                 case Mark.Eye:
                 case Mark.EyeOff:

@@ -16,20 +16,22 @@ internal static class Program {
  namespace UIElements { public class VisualElement { public void Add(VisualElement e) {} } public class Label : VisualElement { public Label(string s) {} } }
 }
 namespace UnityEditor { public sealed class InitializeOnLoadMethodAttribute : System.Attribute {} }
+namespace Sirenix.OdinInspector { public sealed class PropertyRangeAttribute : System.Attribute { public PropertyRangeAttribute(double min,double max) {} } }
 namespace RiseOn.Debug {
  public enum DebugBuildType { Final, Tester, Marketing }
+ public enum DebugInputKind { Auto, Text, Digits, Integer, Decimal }
  public sealed class DebugActionAttribute : System.Attribute { public DebugActionAttribute(string label) {} public string Category {get;set;} public string Availability {get;set;} public string Confirmation {get;set;} }
- public sealed class DebugOptionAttribute : System.Attribute { public DebugOptionAttribute(string label) {} public string Category {get;set;} public string Availability {get;set;} public string Choices {get;set;} }
+ public sealed class DebugOptionAttribute : System.Attribute { public DebugOptionAttribute(string label) {} public string Category {get;set;} public string Availability {get;set;} public string Choices {get;set;} public DebugInputKind Input {get;set;} }
  public sealed class DebugElementAttribute : System.Attribute { public DebugElementAttribute(string label) {} public string Category {get;set;} public string Availability {get;set;} }
- public sealed class DebugParameterAttribute : System.Attribute { public string Choices {get;set;} }
+ public sealed class DebugParameterAttribute : System.Attribute { public string Choices {get;set;} public DebugInputKind Input {get;set;} }
  public struct DebugResult { public static DebugResult Success() => default; }
  public struct DebugChoice<T> { public DebugChoice(string s,T value) {} }
  public sealed class DebugPreference<T> { public void BindGenerated(string s) {} }
  public sealed class DebugInput<T> { public UnityEngine.UIElements.VisualElement Element; public T Value; }
  public static class DebugWidgets {
-  public static DebugInput<T> Input<T>(string l,string k,System.Func<System.Collections.Generic.IReadOnlyList<DebugChoice<T>>> c,bool p) => null;
+  public static DebugInput<T> Input<T>(string l,string k,System.Func<System.Collections.Generic.IReadOnlyList<DebugChoice<T>>> c,bool p,DebugInputKind input=DebugInputKind.Auto) => null;
   public static UnityEngine.UIElements.VisualElement Action(string l,string k,System.Func<System.Threading.Tasks.Task<DebugResult>> a,System.Func<DebugResult> r,string c,bool p) => null;
-  public static UnityEngine.UIElements.VisualElement Option<T>(string l,System.Func<T> g,System.Action<T> s,System.Func<DebugResult> a,System.Func<System.Collections.Generic.IReadOnlyList<DebugChoice<T>>> c,float? min,float? max,bool p) => null;
+  public static UnityEngine.UIElements.VisualElement Option<T>(string l,System.Func<T> g,System.Action<T> s,System.Func<DebugResult> a,System.Func<System.Collections.Generic.IReadOnlyList<DebugChoice<T>>> c,float? min,float? max,bool p,DebugInputKind input=DebugInputKind.Auto) => null;
  }
  public static class DebugCatalog { public static void RegisterGenerated(string k,string l,string s,string kind,System.Func<bool,UnityEngine.UIElements.VisualElement> f,System.Func<DebugResult> a,string availabilitySource,string category) {} }
 }";
@@ -52,6 +54,7 @@ namespace RiseOn.Debug {
             Good("private static UnityEngine.UIElements.VisualElement A() => null;", "[DebugElement(\"A\")]");
             Good("private static int A {get;set;} private static System.Collections.Generic.IReadOnlyList<DebugChoice<int>> Choices() => null;", "[DebugOption(\"A\",Choices=nameof(Choices))]");
             Good("private static void A() {} private static DebugResult Ready() => default;", "[DebugAction(\"A\",Availability=nameof(Ready))]");
+            InputKindChecks();
             Bad("private void A() {}", "static partial class", "partial class");
             Bad("private static int A() => 0;");
             Bad("private static async void A() { await System.Threading.Tasks.Task.Yield(); }");
@@ -85,6 +88,38 @@ namespace RiseOn.Debug {
                 Check(text.Contains("BuildType = DebugBuildType." + pair.Item2) && text.Contains("Flag = " + pair.Item3) && text.Contains("Flag = 7"), "Compiled contract " + pair.Item2);
             }
             Console.WriteLine("Generator checks passed: " + checks);
+
+            static void InputKindChecks() {
+                foreach (var value in new[] { ("int", "Auto,Digits,Integer"), ("float", "Auto,Decimal"), ("string", "Auto,Text,Digits"), ("bool", "Auto"), ("Mode", "Auto") }) {
+                    foreach (var kind in new[] { "Auto", "Text", "Digits", "Integer", "Decimal", "(DebugInputKind)99", "(DebugInputKind)(-1)" }) {
+                        var expression = kind.StartsWith("(", StringComparison.Ordinal) ? kind : "DebugInputKind." + kind;
+                        var valid = value.Item2.Split(',').Contains(kind);
+                        var option = "[DebugOption(\"Value\",Input=" + expression + ")] static " + value.Item1 + " Value {get;set;}";
+                        var parameter = "[DebugAction(\"Run\")] static void Run([DebugParameter(Input=" + expression + ")] " + value.Item1 + " value) {}";
+                        foreach (var member in new[] { option, parameter }) AssertInput(member + " enum Mode { A, B }", valid, valid ? kind : null);
+                    }
+                }
+                foreach (var kind in new[] { "Auto", "Digits" }) {
+                    var valid = kind == "Auto";
+                    var input = "Input=DebugInputKind." + kind;
+                    AssertInput("[DebugOption(\"Value\",Choices=nameof(Choices)," + input + ")] static int Value {get;set;} static System.Collections.Generic.IReadOnlyList<DebugChoice<int>> Choices() => null;", valid, valid ? kind : null);
+                    AssertInput("[DebugAction(\"Run\")] static void Run([DebugParameter(Choices=nameof(Choices)," + input + ")] int value) {} static System.Collections.Generic.IReadOnlyList<DebugChoice<int>> Choices() => null;", valid, valid ? kind : null);
+                    AssertInput("[DebugOption(\"Value\"," + input + ")] static int Value => 5;", valid, valid ? kind : null);
+                    AssertInput("[DebugOption(\"Value\"," + input + "),Sirenix.OdinInspector.PropertyRange(0,10)] static int Value {get;set;}", valid, valid ? kind : null);
+                }
+                AssertInput("[DebugOption(\"Value\",Input=DebugInputKind.Decimal),Sirenix.OdinInspector.PropertyRange(0,10)] static float Value {get;set;}", false);
+                AssertInput("[DebugOption(\"Value\",Input=DebugInputKind.Text)] static string Value => \"read only\";", false);
+                AssertInput("[DebugOption(\"Value\",Input=DebugInputKind.Text,Choices=nameof(Choices))] static string Value {get;set;} static System.Collections.Generic.IReadOnlyList<DebugChoice<string>> Choices() => null;", false);
+                AssertInput("[DebugAction(\"Run\")] static void Run(int value) {}", true, "Auto");
+                AssertInput("[DebugOption(\"Value\")] static string Value {get;set;}", true, "Auto");
+
+                static void AssertInput(string member, bool valid, string emitted = null) {
+                    var result = Run("Consumer", "using RiseOn.Debug; static partial class Fixture { " + member + " }", new[] { "UNITY_EDITOR" });
+                    Check(result.Diagnostics.Any(d => d.Id is "DBG001") != valid, "Input kind validation: " + member);
+                    Check(string.IsNullOrEmpty(compilationErrors), "Input kind generated compilation: " + compilationErrors);
+                    if (emitted != null) Check(result.GeneratedTrees.Any(t => t.ToString().Contains(", preview, global::RiseOn.Debug.DebugInputKind." + emitted + ");")), "Input kind emitted after preview: " + emitted);
+                }
+            }
 
             static void Good(string member, string attribute) {
                 var result = Run("Consumer", "using RiseOn.Debug; static partial class Fixture { " + attribute + member + " }", new[] { "UNITY_EDITOR" });

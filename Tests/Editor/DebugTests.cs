@@ -95,13 +95,13 @@ namespace RiseOn.Debug.Tests {
 
         [Test] public void LayoutMoveHasOnePlacementAndReturningToOthersDoesNotDeleteDeclaration() {
             var layout = new DebugLayout(); var a = new DebugRow(); var b = new DebugRow();
-            layout.tabs.Add(new DebugTab { groups = new() { new DebugGroup { rows = new() { a, b } } } });
+            layout.groups.Add(new DebugGroup { rows = new() { a, b } });
             layout.Move("A", a); layout.Move("A", b);
             Assert.That(a.elements, Is.Empty); Assert.That(b.elements, Is.EqualTo(new[] { "A" })); Assert.That(layout.Validate(), Is.Empty);
             layout.Move("A", null); Assert.That(layout.Placed, Is.Empty);
         }
         [Test] public void LayoutRejectsDuplicateIdsAndPlacements() {
-            var layout = new DebugLayout { tabs = new() { new DebugTab { id = "same", groups = new() { new DebugGroup { id = "same", rows = new() { new DebugRow { elements = new() { "a", "a" } } } } } } } };
+            var layout = new DebugLayout { groups = new() { new DebugGroup { id = "same", rows = new() { new DebugRow { id = "same", elements = new() { "a", "a" } } } } } };
             Assert.That(layout.Validate().Length, Is.EqualTo(2));
         }
         [Test] public void DefaultOverlayKeepsTheGameCenterClear() {

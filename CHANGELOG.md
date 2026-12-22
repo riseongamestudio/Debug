@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [5.1.0] - 2026-12-22
+
+- Use fixed icon tabs for Pinned, Game and Others, with Logs and Info on the right. Place search below the tabs and remember each filter independently. Remove the reserved Stats margin.
+- Store groups directly under the Game layout. Reapply the authored groups and rows in Project Settings when updating a project with custom tabs.
+- Choose Auto or up to four button columns per row. Show one-parameter commands on a single row with the action and pin.
+- Submit the focused command with the keyboard Done key or its action button and dismiss the keyboard. Keep confirmation and availability checks.
+- Choose the mobile keyboard from the value type or set Input on DebugParameter and DebugOption.
+
 ## [5.0.20] - 2026-12-21
 
 - Keep tool searches and option editors visible above the mobile keyboard. Preserve live filters on Back and stop polling from replacing text during editing.

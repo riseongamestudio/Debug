@@ -5,6 +5,8 @@ using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace RiseOn.Debug {
+    public enum DebugInputKind { Auto, Text, Digits, Integer, Decimal }
+
     [AttributeUsage(AttributeTargets.Method)]
     public sealed class DebugActionAttribute : Attribute {
         public DebugActionAttribute(string label) { Label = label; }
@@ -19,6 +21,7 @@ namespace RiseOn.Debug {
         public string Label { get; }
         public string Category { get; set; }
         public string Choices { get; set; }
+        public DebugInputKind Input { get; set; }
         public string Availability { get; set; }
     }
     [AttributeUsage(AttributeTargets.Method)]
@@ -29,7 +32,10 @@ namespace RiseOn.Debug {
         public string Availability { get; set; }
     }
     [AttributeUsage(AttributeTargets.Parameter)]
-    public sealed class DebugParameterAttribute : Attribute { public string Choices { get; set; } }
+    public sealed class DebugParameterAttribute : Attribute {
+        public string Choices { get; set; }
+        public DebugInputKind Input { get; set; }
+    }
 
     public enum DebugOutcome { Succeeded, Unavailable, Failed }
     public readonly struct DebugResult {

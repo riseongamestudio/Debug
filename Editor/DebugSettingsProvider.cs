@@ -23,7 +23,7 @@ namespace RiseOn.Debug.Editor {
         private static IMGUIContainer topSurface, bottomSurface;
         private static string focusPath;
         private static DebugProjectSettings entryOwner;
-        private static string selectedTab, selectedGroup, selectedRow;
+        private static string selectedGroup, selectedRow;
         private static string catalogSearch = "";
         private static int previewWidth = 360, previewHeight = 600;
         private static Vector4 previewInsets = new(0, 24, 0, 16);
@@ -190,13 +190,13 @@ namespace RiseOn.Debug.Editor {
             static void DrawBuilder(DebugProjectSettings settings) {
                 if (settings == null) { builder.Clear(); return; }
                 var layout = settings.tools.layout;
-                var ownIds = new HashSet<string>(layout.Placed.Concat(layout.tabs.Select(t => t.id)).Concat(layout.tabs.SelectMany(t => t.groups).Select(g => g.id)).Concat(layout.tabs.SelectMany(t => t.groups).SelectMany(g => g.rows).Select(r => r.id)));
+                var ownIds = new HashSet<string>(layout.Placed.Concat(layout.groups.Select(g => g.id)).Concat(layout.groups.SelectMany(g => g.rows).Select(r => r.id)));
                 ownIds.UnionWith(ownIds.Select(id => "author:" + id).ToArray());
                 var previous = builder.Query<VisualElement>().ToList().Where(v => ownIds.Contains(v.name) && v.worldBound.width > 0).GroupBy(v => v.name).ToDictionary(g => g.Key, g => g.First().worldBound.position);
                 builder.Clear();
                 var catalog = DebugCatalog.Elements.OrderBy(e => e.Category).ThenBy(e => e.Label).ThenBy(e => e.Key).ToArray();
                 var placed = new HashSet<string>(layout.Placed);
-                if (!layout.tabs.Any(tab => tab.id == selectedTab)) { selectedTab = layout.tabs.FirstOrDefault()?.id; selectedGroup = selectedRow = null; }
+                if (!layout.groups.Any(group => group.id == selectedGroup)) { selectedGroup = selectedRow = null; }
                 var workspace = new VisualElement(); builder.Add(workspace);
                 workspace.style.marginTop = 6; workspace.style.marginBottom = 6;
                 var authoring = new VisualElement(); authoring.style.flexGrow = 1; authoring.style.minWidth = 0; workspace.Add(authoring);
@@ -220,53 +220,53 @@ namespace RiseOn.Debug.Editor {
                 var treePane = new VisualElement(); treePane.style.flexGrow = 1; treePane.style.minWidth = 0; treePane.style.flexBasis = 240; columns.Add(treePane);
                 var treeHeader = new VisualElement(); treeHeader.style.flexDirection = FlexDirection.Row; treeHeader.style.height = 24; treePane.Add(treeHeader);
                 var heading = Caption("Structure"); heading.style.unityFontStyleAndWeight = FontStyle.Bold; treeHeader.Add(heading);
-                treeHeader.Add(new Button(() => Edit("Add Debug tab", () => { var tab = new DebugTab(); layout.tabs.Add(tab); Select(tab.id); })) { text = "Add tab" });
+                treeHeader.Add(new Button(() => Edit("Add Debug group", () => { var group = new DebugGroup(); layout.groups.Add(group); Select(group.id); })) { text = "Add group" });
                 var navigation = new ScrollView(); navigation.style.maxHeight = 220; navigation.style.minWidth = 0; treePane.Add(navigation);
-                foreach (var tab in layout.tabs) {
-                    var tabItem = NamedItem(tab.label, tab.id, 0, "Tab", () => Select(tab.id), value => {
-                        if (layout.tabs.Contains(tab)) tab.label = value;
-                    });
-                    DropTarget(tabItem, id => { var moving = layout.tabs.FirstOrDefault(t => t.id == id); if (moving != null) Edit("Order Debug tabs", () => Reorder(layout.tabs, moving, tab)); }, "Tab");
-                    DropTarget(tabItem, key => Edit("Place Debug element", () => Place(layout, tab, key)));
-                    foreach (var group in tab.groups) {
-                        var groupItem = NamedItem(group.label, group.id, 1, "Group", () => Select(tab.id, group.id), value => {
-                            if (layout.tabs.Contains(tab) && tab.groups.Contains(group)) group.label = value;
+                var gameItem = Item("Game", "game", 0, () => Select());
+                DropTarget(gameItem, key => Edit("Place Debug element", () => Place(layout, key)));
+                foreach (var group in layout.groups) {
+                        var groupItem = NamedItem(group.label, group.id, 1, "Group", () => Select(group.id), value => {
+                            if (layout.groups.Contains(group)) group.label = value;
                         });
-                        DropTarget(groupItem, id => { var moving = tab.groups.FirstOrDefault(g => g.id == id); if (moving != null) Edit("Order Debug groups", () => Reorder(tab.groups, moving, group)); }, "Group");
+                        DropTarget(groupItem, id => { var moving = layout.groups.FirstOrDefault(g => g.id == id); if (moving != null) Edit("Order Debug groups", () => Reorder(layout.groups, moving, group)); }, "Group");
                         DropTarget(groupItem, key => Edit("Place Debug element", () => { if (group.rows.Count == 0) group.rows.Add(new DebugRow()); layout.Move(key, group.rows[0]); }));
                         foreach (var row in group.rows) {
-                            var rowItem = Item("Row " + (group.rows.IndexOf(row) + 1) + " · " + row.elements.Count + (row.elements.Count == 1 ? " tool" : " tools"), row.id, 2, () => Select(tab.id, group.id, row.id)); DragSource(rowItem, row.id, "Row");
+                            var rowItem = Item("Row " + (group.rows.IndexOf(row) + 1) + " · " + row.elements.Count + (row.elements.Count == 1 ? " tool" : " tools"), row.id, 2, () => Select(group.id, row.id)); DragSource(rowItem, row.id, "Row");
                             DropTarget(rowItem, id => { var moving = group.rows.FirstOrDefault(r => r.id == id); if (moving != null) Edit("Order Debug rows", () => Reorder(group.rows, moving, row)); }, "Row");
                             DropTarget(rowItem, key => Edit("Move Debug element", () => layout.Move(key, row)));
                         }
-                    }
                 }
-                if (layout.tabs.Count == 0) navigation.Add(new Label("Add a tab to curate tools. Unplaced declarations remain in Others."));
+                if (layout.groups.Count == 0) navigation.Add(new Label("Add a group to curate Game tools. Unplaced declarations remain in Others. Pinned is managed at runtime."));
+                var buttonColumns = new[] { "Auto", "1", "2", "3", "4" };
                 inspector = new IMGUIContainer(() => {
-                    var tab = layout.tabs.FirstOrDefault(t => t.id == selectedTab);
-                    var group = tab?.groups.FirstOrDefault(g => g.id == selectedGroup);
+                    var group = layout.groups.FirstOrDefault(g => g.id == selectedGroup);
                     var row = group?.rows.FirstOrDefault(r => r.id == selectedRow);
-                    if (tab == null) { EditorGUILayout.LabelField("Select an item to edit it.", EditorStyles.wordWrappedLabel); return; }
-                    var kind = row != null ? "row" : group != null ? "group" : "tab";
-                    var identity = row?.id ?? group?.id ?? tab.id;
+                    if (group == null) { EditorGUILayout.LabelField("Game contains curated groups and rows. Select a group or row to edit it. Pinned and Others are automatic.", EditorStyles.wordWrappedLabel); return; }
+                    var kind = row != null ? "row" : "group";
+                    var identity = row?.id ?? group.id;
                     using (new EditorGUILayout.HorizontalScope(GUILayout.Height(24))) {
                         GUILayout.Label(new GUIContent("Selected " + kind, identity), EditorStyles.boldLabel);
                         GUILayout.FlexibleSpace();
                         if (Section.IconButton(GUILayoutUtility.GetRect(22, 20, GUILayout.Width(22)), SdfIconType.Clipboard, "Copy ID: " + identity)) EditorGUIUtility.systemCopyBuffer = identity;
-                        var index = row != null ? group.rows.IndexOf(row) : group != null ? tab.groups.IndexOf(group) : layout.tabs.IndexOf(tab);
-                        var count = row != null ? group.rows.Count : group != null ? tab.groups.Count : layout.tabs.Count;
+                        var index = row != null ? group.rows.IndexOf(row) : layout.groups.IndexOf(group);
+                        var count = row != null ? group.rows.Count : layout.groups.Count;
                         using (new EditorGUI.DisabledScope(index <= 0))
                             if (Section.IconButton(GUILayoutUtility.GetRect(22, 20, GUILayout.Width(22)), SdfIconType.ArrowUp, "Move " + kind + " up")) Order(-1);
                         using (new EditorGUI.DisabledScope(index >= count - 1))
                             if (Section.IconButton(GUILayoutUtility.GetRect(22, 20, GUILayout.Width(22)), SdfIconType.ArrowDown, "Move " + kind + " down")) Order(1);
                     }
+                    if (row != null) {
+                        using var grid = new EditorGUILayout.HorizontalScope();
+                        GUILayout.Label(new GUIContent("Button columns", "Maximum buttons per line. Narrow screens wrap to keep buttons usable."), GUILayout.ExpandWidth(false));
+                        var count = EditorGUILayout.Popup(row.columns, buttonColumns);
+                        if (count != row.columns) Edit("Set Debug button columns", () => row.columns = count);
+                    }
                     using var actions = new EditorGUILayout.HorizontalScope();
-                    if (row == null && GUILayout.Button(group == null ? "Add group" : "Add row")) Edit("Add Debug " + (group == null ? "group" : "row"), () => {
-                        if (group == null) { var added = new DebugGroup(); tab.groups.Add(added); Select(tab.id, added.id); }
-                        else { var added = new DebugRow(); group.rows.Add(added); Select(tab.id, group.id, added.id); }
+                    if (row == null && GUILayout.Button("Add row")) Edit("Add Debug row", () => {
+                        var added = new DebugRow(); group.rows.Add(added); Select(group.id, added.id);
                     });
-                    if (GUILayout.Button("Remove " + kind)) Run(() => RemoveLayout(settings, (object)row ?? group ?? (object)tab));
-                    void Order(int delta) { Edit("Move Debug " + kind, () => { if (row != null) Move(group.rows, row, delta); else if (group != null) Move(tab.groups, group, delta); else Move(layout.tabs, tab, delta); }); }
+                    if (GUILayout.Button("Remove " + kind)) Run(() => RemoveLayout(settings, (object)row ?? group));
+                    void Order(int delta) { Edit("Move Debug " + kind, () => { if (row != null) Move(group.rows, row, delta); else Move(layout.groups, group, delta); }); }
                 });
                 inspector.style.flexGrow = 1; inspector.style.flexBasis = 240; inspector.style.minWidth = 0; columns.Add(inspector);
                 columns.RegisterCallback<GeometryChangedEvent>(e => {
@@ -306,7 +306,7 @@ namespace RiseOn.Debug.Editor {
                         HelpBoxUtility.Draw(message, MessageType.Warning);
                         if (choices.Length > 0) {
                             ChoiceFieldUtility.Value(new GUIContent("Reattach to"), choices.Select((e, i) => (e.Label + " · " + e.Category, i)).ToArray(), selected, value => selected = value);
-                            if (GUILayout.Button("Reattach")) Edit("Reattach Debug element", () => { var row = layout.tabs.SelectMany(t => t.groups).SelectMany(g => g.rows).First(r => r.elements.Contains(orphan)); var index = row.elements.IndexOf(orphan); row.elements.Remove(orphan); layout.Move(choices[selected].Key, row, index); });
+                            if (GUILayout.Button("Reattach")) Edit("Reattach Debug element", () => { var row = layout.groups.SelectMany(g => g.rows).First(r => r.elements.Contains(orphan)); var index = row.elements.IndexOf(orphan); row.elements.Remove(orphan); layout.Move(choices[selected].Key, row, index); });
                         }
                         if (GUILayout.Button("Remove orphan")) ConfirmOwned(settings, "Remove Debug orphan", message + "\nRemove this saved placement?", "Remove orphan", () => Edit("Remove Debug orphan", () => layout.Move(orphan, null)));
                     }));
@@ -352,17 +352,19 @@ namespace RiseOn.Debug.Editor {
                 preview.style.alignSelf = Align.Center; preview.style.marginTop = 5; previewPane.Add(preview);
                 void SetInsets(Vector4 value) { safePreview.style.left = Mathf.Max(0, value.x); safePreview.style.top = Mathf.Max(0, value.y); safePreview.style.right = Mathf.Max(0, value.z); safePreview.style.bottom = Mathf.Max(0, value.w); }
                 SetInsets(previewInsets);
-                safePreview.Add(DebugMenu.Render(layout, true, (key, cell) => { DragSource(cell, key); cell.SetEnabled(true); foreach (var control in cell.Children()) control.pickingMode = PickingMode.Ignore; }, id => SessionState.SetString("RiseOn.Debug.PreviewTab", id), SessionState.GetString("RiseOn.Debug.PreviewTab", "others"), () => builder?.MarkDirtyRepaint()));
+                safePreview.Add(DebugMenu.Render(layout, true, (key, cell) => { DragSource(cell, key); cell.SetEnabled(true); foreach (var control in cell.Children()) control.pickingMode = PickingMode.Ignore; }, id => SessionState.SetString("RiseOn.Debug.PreviewTab", id), SessionState.GetString("RiseOn.Debug.PreviewTab", "game"), () => builder?.MarkDirtyRepaint()));
                 var menu = preview.Q("debug-menu"); menu.style.top = 4; menu.style.bottom = 4;
-                foreach (var tab in layout.tabs) {
-                    var tabView = menu.Q(tab.id); var tabButton = menu.Q<Button>("tab-button:" + tab.id);
-                    if (tabView == null || tabButton == null) continue;
-                    tabButton.clicked += () => Select(tab.id); DragSource(tabButton, tab.id, "Tab");
-                    DropTarget(tabButton, id => { var moving = layout.tabs.FirstOrDefault(t => t.id == id); if (moving != null) Edit("Order Debug tabs", () => Reorder(layout.tabs, moving, tab)); }, "Tab");
-                    DropTarget(tabButton, key => Edit("Move Debug element to tab", () => { Place(layout, tab, key); SessionState.SetString("RiseOn.Debug.PreviewTab", tab.id); }));
-                    DropTarget(tabView, key => Edit("Place Debug element", () => Place(layout, tab, key)));
-                    foreach (var group in tab.groups) {
-                        var fold = tabView.Q<Foldout>(group.id); if (fold == null) continue;
+                var gameView = menu.Q("game"); var gameButton = menu.Q<Button>("tab-button:game");
+                if (gameButton != null) {
+                    gameButton.clicked += () => Select();
+                    DropTarget(gameButton, key => Edit("Move Debug element to Game", () => { Place(layout, key); SessionState.SetString("RiseOn.Debug.PreviewTab", "game"); }));
+                }
+                if (gameView != null) {
+                    DropTarget(gameView, key => Edit("Place Debug element", () => Place(layout, key)));
+                    foreach (var group in layout.groups) {
+                        var fold = gameView.Q<Foldout>(group.id); if (fold == null) continue;
+                        DropTarget(fold, key => Edit("Place Debug element", () => { if (group.rows.Count == 0) group.rows.Add(new DebugRow()); layout.Move(key, group.rows[0]); }));
+                        DropTarget(fold, id => { var moving = layout.groups.FirstOrDefault(g => g.id == id); if (moving != null) Edit("Order Debug groups", () => Reorder(layout.groups, moving, group)); }, "Group");
                         foreach (var row in group.rows) {
                             var rowView = fold.Q(row.id); if (rowView == null) continue;
                             DropTarget(rowView, key => Edit("Move Debug element", () => layout.Move(key, row)));
@@ -376,13 +378,13 @@ namespace RiseOn.Debug.Editor {
                 }
                 var others = menu.Q("others"); if (others != null) DropTarget(others, key => Edit("Return Debug element to Others", () => layout.Move(key, null)));
                 var othersButton = menu.Q<Button>("tab-button:others"); if (othersButton != null) DropTarget(othersButton, key => Edit("Return Debug element to Others", () => { layout.Move(key, null); SessionState.SetString("RiseOn.Debug.PreviewTab", "others"); }));
-                void Select(string tab, string group = null, string row = null) {
-                    selectedTab = tab; selectedGroup = group; selectedRow = row;
+                void Select(string group = null, string row = null) {
+                    selectedGroup = group; selectedRow = row;
                     foreach (var item in navigationItems) Highlight(item.button, item.id, false);
                     inspector?.MarkDirtyRepaint();
                 }
                 void Highlight(VisualElement item, string id, bool over) {
-                    var selected = id == (selectedRow ?? selectedGroup ?? selectedTab);
+                    var selected = id == (selectedRow ?? selectedGroup ?? "game");
                     item.style.backgroundColor = selected ? active : over ? hover : Color.clear;
                     item.style.unityFontStyleAndWeight = selected || item.ClassListContains("author-tab") ? FontStyle.Bold : FontStyle.Normal;
                 }
@@ -428,7 +430,7 @@ namespace RiseOn.Debug.Editor {
                     if (settings == null || DebugProjectSettings.Find() != settings || !ReferenceEquals(settings.tools.layout, layout)) throw new InvalidOperationException("Debug authoring changed; select the current item again.");
                     Undo.RecordObject(settings, title); action(); foreach (var item in catalog.Where(e => layout.Placed.Contains(e.Key))) layout.Remember(item.Key, item.Label, item.Source, item.Category); EditorUtility.SetDirty(settings); DeferredSave.Request(settings); Refresh();
                 }
-                static void Place(DebugLayout layout, DebugTab tab, string key) { if (tab.groups.Count is 0) tab.groups.Add(new DebugGroup()); if (tab.groups[0].rows.Count is 0) tab.groups[0].rows.Add(new DebugRow()); layout.Move(key, tab.groups[0].rows[0]); }
+                static void Place(DebugLayout layout, string key) { if (layout.groups.Count is 0) layout.groups.Add(new DebugGroup()); if (layout.groups[0].rows.Count is 0) layout.groups[0].rows.Add(new DebugRow()); layout.Move(key, layout.groups[0].rows[0]); }
                 static void Move<T>(List<T> items, T item, int delta) { var index = items.IndexOf(item); var next = Mathf.Clamp(index + delta, 0, items.Count - 1); items.RemoveAt(index); items.Insert(next, item); }
                 static void Reorder<T>(List<T> items, T item, T before) { if (EqualityComparer<T>.Default.Equals(item, before)) return; items.Remove(item); items.Insert(items.IndexOf(before), item); }
                 static void DragSource(VisualElement element, string key, string kind = "Element") {
@@ -447,7 +449,7 @@ namespace RiseOn.Debug.Editor {
             }
         }
 
-        // Keep text selection independent of the pointer gesture that reorders a tab or group.
+        // Keep text selection independent of the pointer gesture that reorders a group.
         internal static VisualElement CreateNameRow(string label, string id, int depth, Action select,
             Action<string, bool> rename, out Button grip, out TextField field) {
             var item = new VisualElement { name = "author:" + id };
@@ -519,7 +521,7 @@ namespace RiseOn.Debug.Editor {
             flagPlan = keyPlan = null; planFiles = null; planHash = null;
             restoreNameFocus = null;
             error = null;
-            selectedTab = selectedGroup = selectedRow = null; layoutHash = null;
+            selectedGroup = selectedRow = null; layoutHash = null;
         }
 
         private static void ConfirmOwned(DebugProjectSettings settings, string title, string message, string accept, Action action) {
@@ -599,22 +601,17 @@ namespace RiseOn.Debug.Editor {
             string title;
             Action remove;
             switch (container) {
-                case DebugTab tab:
-                    title = "tab " + tab.label;
-                    foreach (var group in tab.groups) { contents.Add("Group: " + group.label); review.Add((group.label ?? "Unnamed", "group", group.id)); AddRows(group.rows); }
-                    remove = () => layout.tabs.Remove(tab);
-                    break;
                 case DebugGroup group:
                     title = "group " + group.label;
                     AddRows(group.rows);
-                    remove = () => layout.tabs.First(tab => tab.groups.Contains(group)).groups.Remove(group);
+                    remove = () => layout.groups.Remove(group);
                     break;
                 case DebugRow row:
-                    var ownerGroup = layout.tabs.SelectMany(item => item.groups).FirstOrDefault(item => item.rows.Contains(row));
+                    var ownerGroup = layout.groups.FirstOrDefault(item => item.rows.Contains(row));
                     if (ownerGroup == null) throw new InvalidOperationException("The selected row no longer exists.");
                     title = "row " + (ownerGroup.rows.IndexOf(row) + 1) + " · " + ownerGroup.label;
                     keys.AddRange(row.elements);
-                    remove = () => layout.tabs.SelectMany(tab => tab.groups).First(group => group.rows.Contains(row)).rows.Remove(row);
+                    remove = () => layout.groups.First(group => group.rows.Contains(row)).rows.Remove(row);
                     break;
                 default: throw new ArgumentException("Unknown Debug layout container.", nameof(container));
             }
@@ -641,7 +638,7 @@ namespace RiseOn.Debug.Editor {
                 }
                 if (!confirm("Remove Debug " + title + "?", message)) return false;
             }
-            if (!layout.tabs.Contains(container as DebugTab) && !layout.tabs.SelectMany(tab => tab.groups).Contains(container as DebugGroup) && !layout.tabs.SelectMany(tab => tab.groups).SelectMany(group => group.rows).Contains(container as DebugRow)) throw new InvalidOperationException("Debug selection changed. Select the current container again.");
+            if (!layout.groups.Contains(container as DebugGroup) && !layout.groups.SelectMany(group => group.rows).Contains(container as DebugRow)) throw new InvalidOperationException("Debug selection changed. Select the current container again.");
             Undo.RecordObject(settings, "Remove Debug " + title);
             remove(); EditorUtility.SetDirty(settings); DeferredSave.Request(settings);
             if (builder != null) Refresh(); else layoutHash = null;

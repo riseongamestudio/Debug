@@ -19,17 +19,19 @@ namespace RiseOn.Debug {
                 editing = target;
                 if (keyboard) UpdateSearch();
             }
+            internal static TouchScreenKeyboard KeyboardFor(VisualElement field) => field switch {
+                TextField text => text.touchScreenKeyboard,
+                IntegerField integer => integer.touchScreenKeyboard,
+                FloatField number => number.touchScreenKeyboard,
+                _ => null
+            };
+            internal bool IsEditing(VisualElement field) => editing == field && Contains(field);
             internal void FinishEditing() {
-                // Only dismiss the keyboard attached to the Debug sheet.
-                TouchScreenKeyboard input = editing switch {
-                    TextField text => text.touchScreenKeyboard,
-                    IntegerField integer => integer.touchScreenKeyboard,
-                    FloatField number => number.touchScreenKeyboard,
-                    _ => null
-                };
+                // Disarm submission before closing the keyboard or dispatching focus events.
+                var input = KeyboardFor(editing);
+                editing = null;
                 if (input != null) input.active = false;
                 if (focusController?.focusedElement is VisualElement focused && Contains(focused)) focused.Blur();
-                editing = null;
             }
             internal void SetKeyboard(bool visible, float overlap) {
                 style.marginBottom = overlap;
@@ -93,7 +95,7 @@ namespace RiseOn.Debug {
             }
             root.Add(header);
             var search = root.ToolSearch = new TextField("Find tools") { name = "debug-tool-search", hideMobileInput = true };
-            search.AddToClassList("debug-search"); root.Add(search);
+            search.AddToClassList("debug-search");
             KeepLiveQuery(search);
             root.RegisterCallback<FocusInEvent>(e => {
                 for (var field = e.target as VisualElement; field != null && field != root; field = field.parent) {
@@ -102,10 +104,11 @@ namespace RiseOn.Debug {
                     break;
                 }
             }, TrickleDown.TrickleDown);
-            var tabs = new ScrollView(ScrollViewMode.Horizontal); tabs.AddToClassList("debug-tabs"); root.Add(tabs);
-            tabs.horizontalScrollerVisibility = ScrollerVisibility.Auto;
-            tabs.horizontalScroller.AddToClassList("debug-tab-rail");
-            tabs.verticalScrollerVisibility = ScrollerVisibility.Hidden;
+            var navigation = new VisualElement(); navigation.AddToClassList("debug-navigation"); root.Add(navigation);
+            var tabs = new VisualElement(); tabs.AddToClassList("debug-tabs"); navigation.Add(tabs);
+            var utilities = new VisualElement(); utilities.AddToClassList("debug-utilities");
+            if (!preview) navigation.Add(utilities);
+            root.Add(search);
             var content = new VisualElement(); content.AddToClassList("debug-content"); root.Add(content);
             var elements = DebugCatalog.Elements.ToDictionary(e => e.Key);
             var views = new List<(Button button, VisualElement view)>();
@@ -115,60 +118,9 @@ namespace RiseOn.Debug {
             var remount = new Dictionary<string, Action<Action>>();
             MotionHandle tabMotion = default;
             ValueAnimation<float> previewMotion = null;
+            var queries = new Dictionary<string, string>();
             string selectedId = null;
             var firstSelection = true;
-            // Cover only the fragment of an offscreen tab. The real button underneath
-            // remains clickable, focusable and measurable at its natural width.
-            var leading = Edge(true);
-            var trailing = Edge(false);
-            VisualElement Edge(bool left) {
-                var hint = new VisualElement { pickingMode = PickingMode.Ignore };
-                hint.AddToClassList("debug-tab-edge");
-                hint.Add(new DebugIcon(left ? DebugIcon.Mark.Left : DebugIcon.Mark.Right));
-                if (left) hint.style.left = 0; else hint.style.right = 0;
-                tabs.contentViewport.Add(hint);
-                return hint;
-            }
-            void RefreshEdges(float offset) {
-                var width = tabs.contentViewport.layout.width;
-                if (!float.IsFinite(width) || width <= 0) return;
-                float start = 0, end = 0;
-                foreach (var entry in views) {
-                    var rect = entry.button.layout;
-                    if (rect.width >= width) continue;
-                    var x = rect.xMin - offset;
-                    var right = rect.xMax - offset;
-                    if (x < -5 && right > 0) start = right;
-                    if (right > width + 5 && x < width) end = width - x;
-                }
-                Show(leading, start);
-                Show(trailing, end);
-
-                static void Show(VisualElement hint, float span) {
-                    hint.style.display = span > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-                    if (span <= 0) return;
-                    hint.style.width = Mathf.Ceil(span);
-                    hint[0].style.display = span >= 14 ? DisplayStyle.Flex : DisplayStyle.None;
-                }
-            }
-            tabs.horizontalScroller.valueChanged += RefreshEdges;
-            // A restored tab can start beyond the viewport. Wait for its measured bounds.
-            Button selectedButton = null;
-            IVisualElementScheduledItem reveal = null;
-            void RevealSelection() {
-                reveal?.Pause();
-                reveal = tabs.schedule.Execute(() => {
-                    if (selectedButton?.panel == null || !float.IsFinite(tabs.contentViewport.layout.width) || tabs.contentViewport.layout.width <= 0 || !float.IsFinite(selectedButton.worldBound.width) || selectedButton.worldBound.width <= 0) return;
-                    tabs.ScrollTo(selectedButton);
-                    RefreshEdges(tabs.horizontalScroller.value);
-                });
-            }
-            tabs.contentViewport.RegisterCallback<GeometryChangedEvent>(e => {
-                if (e.oldRect.width != e.newRect.width) RevealSelection();
-            });
-            tabs.contentContainer.RegisterCallback<GeometryChangedEvent>(e => {
-                if (e.oldRect.width != e.newRect.width) RevealSelection();
-            });
             root.RegisterCallback<DetachFromPanelEvent>(_ => { if (tabMotion.IsActive()) tabMotion.Cancel(); previewMotion?.OnCompleted(null); previewMotion?.Recycle(); previewMotion = null; });
             var pins = preview ? new HashSet<string>() : new HashSet<string>(DebugPrefs.Read(DebugPrefs.Key("pins"), "").Split('\n').Where(k => elements.ContainsKey(k)));
             VisualElement Element(string key) {
@@ -176,11 +128,16 @@ namespace RiseOn.Debug {
                 if (mounted.TryGetValue(key, out var existing)) return existing;
                 var cell = new VisualElement { name = key }; cell.AddToClassList("debug-cell"); cell.tooltip = item.Source + "\n" + item.Key;
                 if (item.Kind is "Form" or "Element") cell.AddToClassList("debug-cell-wide");
+                if (item.Kind == "Action") {
+                    cell.AddToClassList("debug-button-cell");
+                    // A long caption or a confirmation needs room for readable words and full-sized controls.
+                    if (item.Label.Length > 24) cell.AddToClassList("debug-button-wide");
+                }
                 VisualElement widget = null;
                 DebugWidgets.Status messageStatus = null;
                 void ShowStatus(string message, bool failed = false, string details = null) {
                     if (widget != null || messageStatus == null) {
-                        cell.Clear(); widget = null;
+                        cell.Clear(); cell.RemoveFromClassList("debug-confirming"); widget = null;
                         var label = new Label(item.Label); label.AddToClassList("debug-tool-label"); cell.Add(label);
                         messageStatus = new DebugWidgets.Status(); cell.Add(messageStatus);
                     }
@@ -194,7 +151,9 @@ namespace RiseOn.Debug {
                         cell.Clear(); messageStatus = null;
                         widget = item.Create(preview) ?? throw new InvalidOperationException("Custom factory returned null: " + key);
                         var heading = new VisualElement(); heading.AddToClassList("debug-tool-heading"); cell.Add(heading);
-                        if (item.Kind is "Form" or "Element") {
+                        if (item.Kind is "Form" && DebugWidgets.ArrangeForm(widget, heading, root, preview)) {
+                            cell.Add(widget);
+                        } else if (item.Kind is "Form" or "Element") {
                             var label = new Label(item.Label); label.AddToClassList("debug-tool-label"); heading.Add(label);
                             cell.Add(widget);
                         } else { widget.AddToClassList("debug-tool-main"); heading.Add(widget); }
@@ -226,13 +185,14 @@ namespace RiseOn.Debug {
             void Tab(string label, string id, Action<VisualElement> fill) {
                 var view = new VisualElement { name = id }; view.AddToClassList("debug-tab-view"); content.Add(view);
                 var icon = id switch {
-                    "pinned" => DebugIcon.Mark.Pin, "console" => DebugIcon.Mark.Terminal,
-                    "info" => DebugIcon.Mark.Info, _ => (DebugIcon.Mark?)null
+                    "pinned" => DebugIcon.Mark.Pin, "game" => DebugIcon.Mark.Game,
+                    "others" => DebugIcon.Mark.Others, "console" => DebugIcon.Mark.Log,
+                    "info" => DebugIcon.Mark.Info, _ => throw new ArgumentOutOfRangeException(nameof(id))
                 };
-                var button = icon.HasValue
-                    ? DebugIcon.Create("tab-button:" + id, icon.Value, label, () => Select(id))
-                    : new Button(() => Select(id)) { name = "tab-button:" + id, text = label };
-                button.AddToClassList("debug-tab"); tabs.Add(button); views.Add((button, view));
+                var button = DebugIcon.Create("tab-button:" + id, icon, label, () => Select(id));
+                button.AddToClassList("debug-tab");
+                if (id is "console" or "info") utilities.Add(button); else tabs.Add(button);
+                views.Add((button, view));
                 if (id is "console") { fill(view); return; }
                 var scroll = new ScrollView(); scroll.AddToClassList("debug-tools-scroll"); view.Add(scroll);
                 scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
@@ -240,19 +200,19 @@ namespace RiseOn.Debug {
                 fill(scroll.contentContainer);
                 if (id is "info") return;
                 var empty = new Label(); empty.AddToClassList("debug-empty"); scroll.Add(empty);
-                toolViews.Add((scroll.contentContainer, empty, id is "pinned" ? "Pin tools to keep them here." : id is "others" ? "Every tool has a curated placement." : "No tools in this tab."));
+                toolViews.Add((scroll.contentContainer, empty, id is "pinned" ? "Pin tools to keep them here." : id is "others" ? "Every tool has a curated placement." : "Add tools to Game in Debug settings."));
             }
             void Select(string id) {
-                if (selectedId == id) { RevealSelection(); return; }
+                if (selectedId == id) return;
+                if (selectedId != null) {
+                    queries[selectedId] = search.value ?? "";
+                    root.FinishEditing();
+                }
                 selectedId = id;
+                search.value = queries.TryGetValue(id, out var query) ? query : "";
                 root.SetConsole(id == "console");
                 search.style.display = id is "console" or "info" ? DisplayStyle.None : DisplayStyle.Flex;
-                foreach (var view in views) {
-                    var selectedTab = view.view.name == id;
-                    view.button.EnableInClassList("selected", selectedTab);
-                    if (selectedTab) selectedButton = view.button;
-                }
-                RevealSelection();
+                foreach (var view in views) view.button.EnableInClassList("selected", view.view.name == id);
                 if (!preview) DebugPrefs.Write(DebugPrefs.Key("tab"), id);
                 selection?.Invoke(id);
                 if (tabMotion.IsActive()) tabMotion.Cancel();
@@ -280,6 +240,17 @@ namespace RiseOn.Debug {
                     }
                 }
             }
+            static VisualElement ButtonGrid(DebugRow row = null) {
+                var line = new VisualElement { name = row?.id };
+                line.AddToClassList("debug-row");
+                line.RegisterCallback<GeometryChangedEvent>(evt => {
+                    if (evt.newRect.width <= 0 || evt.oldRect.width == evt.newRect.width) return;
+                    int limit = row?.columns > 0 ? row.columns : 4;
+                    int count = Mathf.Clamp(Mathf.FloorToInt(evt.newRect.width / 120), 1, limit);
+                    for (int n = 1; n <= 4; n++) line.EnableInClassList("debug-columns-" + n, count == n);
+                });
+                return line;
+            }
             VisualElement pinnedView = null;
             void RenderPinned() {
                 if (pinnedView == null) return;
@@ -290,11 +261,11 @@ namespace RiseOn.Debug {
                 }
                 Filter();
             }
-            if (!preview && DebugSdk.IsEnabled(DebugFeature.Commands)) Tab("Pinned", "pinned", v => { pinnedView = new VisualElement(); pinnedView.AddToClassList("debug-row"); v.Add(pinnedView); });
+            if (!preview && DebugSdk.IsEnabled(DebugFeature.Commands)) Tab("Pinned", "pinned", v => { pinnedView = ButtonGrid(); v.Add(pinnedView); });
             Action addOthers = null;
             if (DebugSdk.IsEnabled(DebugFeature.Commands) || preview) {
-                foreach (var tab in layout.tabs) Tab(tab.label, tab.id, view => {
-                    foreach (var group in tab.groups) {
+                Tab("Game", "game", view => {
+                    foreach (var group in layout.groups) {
                         var foldout = new Foldout { name = group.id, text = group.label, value = preview || DebugPrefs.Read(DebugPrefs.Key("group:" + group.id), true) };
                         foldout.AddToClassList("debug-group"); groups.Add(foldout);
                         if (!preview) foldout.RegisterValueChangedCallback(e => {
@@ -302,7 +273,7 @@ namespace RiseOn.Debug {
                         });
                         view.Add(foldout);
                         foreach (var row in group.rows) {
-                            var line = new VisualElement { name = row.id }; line.AddToClassList("debug-row"); foldout.Add(line);
+                            var line = ButtonGrid(row); foldout.Add(line);
                             foreach (var key in row.elements) line.Add(Element(key));
                         }
                     }
@@ -316,13 +287,13 @@ namespace RiseOn.Debug {
                             if (e.target == foldout) DebugPrefs.Write(DebugPrefs.Key("category:" + group.Key), e.newValue);
                         });
                         view.Add(foldout);
-                        var line = new VisualElement(); line.AddToClassList("debug-row"); foldout.Add(line);
+                        var line = ButtonGrid(); foldout.Add(line);
                         foreach (var item in group) { var cell = Element(item.Key); if (preview) { var hint = new Label("New " + item.Kind); hint.AddToClassList("debug-hint"); cell.Insert(0, hint); } line.Add(cell); }
                     }
                 });
             }
             if (!preview) {
-                if (DebugSdk.IsEnabled(DebugFeature.Console)) Tab("Console", "console", view => view.Add(DebugConsole.Create(root)));
+                if (DebugSdk.IsEnabled(DebugFeature.Console)) Tab("Logs", "console", view => view.Add(DebugConsole.Create(root)));
                 Tab("Info", "info", view => {
                     view.AddToClassList("debug-info");
                     var info = new Label(DebugToolsSdk.BuildInfo); info.AddToClassList("debug-value"); view.Add(info);
@@ -346,8 +317,10 @@ namespace RiseOn.Debug {
             }
             search.RegisterValueChangedCallback(_ => Filter());
             Filter();
-            var selected = initialSelection ?? (preview ? layout.tabs.FirstOrDefault()?.id ?? "others" : DebugPrefs.Read(DebugPrefs.Key("tab"), layout.tabs.FirstOrDefault()?.id ?? "others"));
-            Select(views.Any(v => v.view.name == selected) ? selected : views.FirstOrDefault().view?.name);
+            var first = layout.Placed.Any() ? "game" : "others";
+            var selected = initialSelection ?? (preview ? first : DebugPrefs.Read(DebugPrefs.Key("tab"), first));
+            if (!views.Any(v => v.view.name == selected)) selected = views.Any(v => v.view.name == first) ? first : views.FirstOrDefault().view?.name;
+            Select(selected);
             return root;
         }
 

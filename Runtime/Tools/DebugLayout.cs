@@ -7,13 +7,12 @@ using UnityEngine.UIElements;
 namespace RiseOn.Debug {
     internal enum DebugAnchor { TopLeft, TopCenter, TopRight, MiddleLeft, MiddleCenter, MiddleRight, BottomLeft, BottomCenter, BottomRight }
 
-    [Serializable] internal sealed class DebugRow { public string id = Guid.NewGuid().ToString("N"); public List<string> elements = new(); }
+    [Serializable] internal sealed class DebugRow { public string id = Guid.NewGuid().ToString("N"); public int columns; public List<string> elements = new(); }
     [Serializable] internal sealed class DebugGroup { public string id = Guid.NewGuid().ToString("N"); public string label = "Group"; public List<DebugRow> rows = new(); }
-    [Serializable] internal sealed class DebugTab { public string id = Guid.NewGuid().ToString("N"); public string label = "Tab"; public List<DebugGroup> groups = new(); }
     [Serializable] internal sealed class DebugBinding { public string key, label, source, category; }
     [Serializable] internal sealed class DebugLayout {
         public int appliedVersion;
-        public List<DebugTab> tabs = new();
+        public List<DebugGroup> groups = new();
         public List<DebugBinding> bindings = new();
         internal void Remember(string key, string label, string source, string category) {
             var binding = bindings.FirstOrDefault(b => b.key == key);
@@ -26,19 +25,20 @@ namespace RiseOn.Debug {
             if (string.IsNullOrWhiteSpace(category)) throw new InvalidOperationException("Debug category is missing for " + element.Key + ". " + (appliedVersion is 0 ? DebugApply.OlderSettings : DebugApply.Required));
             return category;
         }
-        internal IEnumerable<string> Placed => tabs.SelectMany(t => t.groups).SelectMany(g => g.rows).SelectMany(r => r.elements);
+        internal IEnumerable<string> Placed => groups.SelectMany(g => g.rows).SelectMany(r => r.elements);
         internal void Move(string key, DebugRow row, int index = -1) {
             // The supplied index is a drop-before position in the original row.
             if (row != null && index >= 0) index -= row.elements.Take(index).Count(e => e == key);
-            foreach (var existing in tabs.SelectMany(t => t.groups).SelectMany(g => g.rows)) existing.elements.RemoveAll(e => e == key);
+            foreach (var existing in groups.SelectMany(g => g.rows)) existing.elements.RemoveAll(e => e == key);
             if (row != null) row.elements.Insert(index < 0 ? row.elements.Count : Math.Min(index, row.elements.Count), key);
         }
         internal string[] Validate() {
-            var ids = tabs.Select(t => t.id).Concat(tabs.SelectMany(t => t.groups).Select(g => g.id)).Concat(tabs.SelectMany(t => t.groups).SelectMany(g => g.rows).Select(r => r.id)).ToArray();
+            var ids = groups.Select(g => g.id).Concat(groups.SelectMany(g => g.rows).Select(r => r.id)).ToArray();
             var issues = new List<string>();
-            if (ids.Any(string.IsNullOrWhiteSpace) || ids.Distinct().Count() != ids.Length) issues.Add("Menu tab/group/row IDs must be unique and nonempty.");
+            if (ids.Any(string.IsNullOrWhiteSpace) || ids.Distinct().Count() != ids.Length) issues.Add("Menu group/row IDs must be unique and nonempty.");
+            if (groups.SelectMany(g => g.rows).Any(r => r.columns is < 0 or > 4)) issues.Add("Button columns must be Auto (0) or 1 to 4.");
             if (Placed.Distinct().Count() != Placed.Count()) issues.Add("Each element can have only one curated placement.");
-            if (tabs.Any(t => t.id is "others" or "info" or "console" or "pinned" || string.IsNullOrWhiteSpace(t.label)) || tabs.SelectMany(t => t.groups).Any(g => string.IsNullOrWhiteSpace(g.label))) issues.Add("Curated tabs/groups need nonempty labels and IDs outside the reserved automatic tabs.");
+            if (groups.Any(g => string.IsNullOrWhiteSpace(g.label)) || ids.Any(id => id is "game" or "others" or "info" or "console" or "pinned")) issues.Add("Groups need nonempty labels. Group and row IDs must not use reserved tab names.");
             return issues.ToArray();
         }
     }

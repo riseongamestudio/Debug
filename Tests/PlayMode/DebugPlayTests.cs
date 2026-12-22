@@ -219,45 +219,103 @@ namespace RiseOn.Debug.Tests {
             }
         }
 
-        [UnityTest] public IEnumerator NarrowTabFocusMovesWithoutDuplicatingSelection() {
+        [UnityTest] public IEnumerator FixedTabsStayVisibleAndSelectableAtNarrowWidthsAndDeviceScales() {
             if (DebugSdk.BuildType != DebugBuildType.Tester) Assert.Ignore("Requires the isolated Tester host.");
-            var root = DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement;
-            var holder = new VisualElement();
-            holder.style.width = 320; holder.style.height = 540;
-            var layout = new DebugLayout { tabs = new() {
-                new DebugTab { id = "game", label = "Game" }, new DebugTab { id = "notifications", label = "Notifications" },
-                new DebugTab { id = "diagnostics", label = "Player diagnostics" }
-            } };
-            root.Add(holder);
+            var host = DebugToolsSdk.host;
+            var panel = UnityEngine.Object.Instantiate(host.GetComponent<UIDocument>().panelSettings);
+            panel.scaleMode = PanelScaleMode.ConstantPixelSize;
+            var owner = new GameObject("Fixed Debug tabs DPR test");
+            var document = owner.AddComponent<UIDocument>(); document.panelSettings = panel;
+            var root = document.rootVisualElement; root.styleSheets.Add(host.config.style);
+            var saved = new[] { DebugPrefs.Key("tab"), "RiseOn.Debug.PreferenceIndex" }
+                .Select(key => (key, exists: PlayerPrefs.HasKey(key), value: PlayerPrefs.GetString(key))).ToArray();
+            RenderTexture target = null;
+            VisualElement menu = null;
             try {
-                var menu = DebugMenu.Render(layout, true, initialSelection: "game");
-                holder.Add(menu);
-                var game = menu.Q<Button>("tab-button:game");
-                var notices = menu.Q<Button>("tab-button:notifications");
-                var tabs = menu.Q<ScrollView>(className: "debug-tabs");
-                foreach (var dark in new[] { true, false }) {
-                    DebugTheme.Apply(holder, dark);
-                    game.Focus();
-                    yield return null; yield return null;
-                    Assert.That(root.focusController.focusedElement, Is.SameAs(game));
-                    Assert.That(game.resolvedStyle.backgroundColor.a, Is.GreaterThan(.9f), "Focus must be visible even on the selected tab.");
-                    Assert.That(game.resolvedStyle.borderBottomColor.a, Is.GreaterThan(.9f));
-                    var mark = game.resolvedStyle.borderBottomColor;
-                    var rect = notices.worldBound;
-                    notices.Focus();
-                    yield return null; yield return null;
-                    Assert.That(root.focusController.focusedElement, Is.SameAs(notices));
-                    Assert.That(game.ClassListContains("selected") && !notices.ClassListContains("selected"), Is.True);
-                    Assert.That(game.resolvedStyle.borderBottomColor, Is.EqualTo(mark));
-                    Assert.That(notices.resolvedStyle.borderBottomColor.a, Is.LessThan(.01f), "Only the selected tab may be underlined.");
-                    Assert.That(notices.resolvedStyle.backgroundColor.a, Is.GreaterThan(.9f));
-                    Assert.That(notices.worldBound, Is.EqualTo(rect));
-                    Assert.That(notices.isElided || game.isElided, Is.False);
-                    Assert.That(notices.worldBound.xMax, Is.LessThanOrEqualTo(tabs.contentViewport.worldBound.xMax + 1));
+                foreach (var width in new[] { 300, 360 }) foreach (var dpr in new[] { 1, 2, 3 }) {
+                    target = new RenderTexture(width * dpr, 640 * dpr, 0); target.Create();
+                    panel.scale = dpr; panel.targetTexture = target;
+                    menu = DebugMenu.Render(new DebugLayout(), false, initialSelection: "game");
+                    menu.style.width = width; menu.style.right = StyleKeyword.Auto;
+                    root.Add(menu);
+                    var tabs = menu.Q<VisualElement>(className: "debug-tabs");
+                    var utilities = menu.Q<VisualElement>(className: "debug-utilities");
+                    var navigation = menu.Q<VisualElement>(className: "debug-navigation");
+                    Assert.That(tabs, Is.Not.InstanceOf<ScrollView>());
+                    CollectionAssert.AreEqual(new[] { "tab-button:pinned", "tab-button:game", "tab-button:others" },
+                        tabs.Children().OfType<Button>().Select(button => button.name).ToArray());
+                    CollectionAssert.AreEqual(new[] { "tab-button:console", "tab-button:info" },
+                        utilities.Children().OfType<Button>().Select(button => button.name).ToArray());
+                    Assert.That(menu.Query(className: "debug-tab-edge").ToList(), Is.Empty);
+                    Assert.That(menu.Query(className: "debug-tab-rail").ToList(), Is.Empty);
+                    var buttons = tabs.Children().OfType<Button>().Concat(utilities.Children().OfType<Button>()).ToArray();
+                    var shapes = new[] { DebugIcon.Mark.Pin, DebugIcon.Mark.Game, DebugIcon.Mark.Others, DebugIcon.Mark.Log, DebugIcon.Mark.Info };
+                    foreach (var dark in new[] { true, false }) {
+                        DebugTheme.Apply(root, dark);
+                        yield return null; yield return null; yield return null;
+                        Assert.That(root.worldBound.width, Is.EqualTo(width).Within(1), "Exercise actual panel scaling, not just a wide desktop layout.");
+                        for (var i = 0; i < buttons.Length; ++i) {
+                            var button = buttons[i];
+                            Assert.That(button.text, Is.Empty, "Fixed navigation is icon-only.");
+                            Assert.That(button.tooltip, Is.Not.Empty);
+                            Assert.That(button.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                            Assert.That(button.worldBound.width, Is.GreaterThanOrEqualTo(43));
+                            Assert.That(button.worldBound.height, Is.GreaterThanOrEqualTo(39));
+                            Assert.That(button.worldBound.xMin, Is.GreaterThanOrEqualTo(navigation.worldBound.xMin - 1));
+                            Assert.That(button.worldBound.xMax, Is.LessThanOrEqualTo(navigation.worldBound.xMax + 1));
+                            if (i > 0) Assert.That(button.worldBound.xMin, Is.GreaterThanOrEqualTo(buttons[i - 1].worldBound.xMax - .1f));
+                            Assert.That(root.panel.Pick(button.worldBound.center), Is.SameAs(button));
+                            var icon = button.Q<DebugIcon>();
+                            Assert.That(icon, Is.Not.Null); Assert.That(icon.Shape, Is.EqualTo(shapes[i]));
+                            Assert.That(icon.pickingMode, Is.EqualTo(PickingMode.Ignore));
+                            Assert.That(icon.GeometryReady, Is.True);
+                        }
+                        foreach (var selected in buttons.Take(3)) {
+                            // Focus alone must neither switch the selected view nor duplicate its underline.
+                            var previous = buttons.Single(button => button.ClassListContains("selected"));
+                            var rect = selected.worldBound;
+                            selected.Focus(); yield return null;
+                            Assert.That(root.focusController.focusedElement, Is.SameAs(selected));
+                            Assert.That(buttons.Single(button => button.ClassListContains("selected")), Is.SameAs(previous));
+                            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, mousePosition = selected.worldBound.center, button = 0, clickCount = 1 })) selected.SendEvent(down);
+                            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, mousePosition = selected.worldBound.center, button = 0, clickCount = 1 })) selected.SendEvent(up);
+                            yield return new WaitForSecondsRealtime(.35f);
+                            Assert.That(buttons.Single(button => button.ClassListContains("selected")), Is.SameAs(selected), "One actual press selects exactly one tab.");
+                            Assert.That(selected.worldBound, Is.EqualTo(rect));
+                            Assert.That(selected.resolvedStyle.borderBottomColor.a, Is.GreaterThan(.9f));
+                            Assert.That(selected.resolvedStyle.borderBottomWidth, Is.GreaterThanOrEqualTo(1));
+                            Assert.That(selected.resolvedStyle.backgroundColor.a, Is.GreaterThan(.9f));
+                            var iconColor = selected.Q<DebugIcon>().resolvedStyle.color;
+                            Assert.That(Contrast(iconColor, selected.resolvedStyle.backgroundColor), Is.GreaterThanOrEqualTo(3f), "Selected icon must remain legible in both themes.");
+                            foreach (var other in buttons.Where(button => button != selected))
+                                Assert.That(other.resolvedStyle.borderBottomColor.a, Is.LessThan(.01f), "Only the selected tab is underlined.");
+                            var id = selected.name.Substring("tab-button:".Length);
+                            Assert.That(menu.Q(id).resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                            foreach (var other in new[] { "pinned", "game", "others" }.Where(other => other != id))
+                                Assert.That(menu.Q(other).resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                            Assert.That(utilities.worldBound.xMax, Is.LessThanOrEqualTo(navigation.worldBound.xMax + 1));
+                        }
+                    }
+                    menu.RemoveFromHierarchy(); menu = null;
+                    panel.targetTexture = null; target.Release(); UnityEngine.Object.Destroy(target); target = null;
                 }
-            } finally { holder.RemoveFromHierarchy(); }
-        }
+            } finally {
+                menu?.RemoveFromHierarchy(); panel.targetTexture = null;
+                if (target != null) { target.Release(); UnityEngine.Object.Destroy(target); }
+                UnityEngine.Object.Destroy(owner); UnityEngine.Object.Destroy(panel);
+                foreach (var item in saved) {
+                    if (item.exists) PlayerPrefs.SetString(item.key, item.value);
+                    else PlayerPrefs.DeleteKey(item.key);
+                }
+            }
 
+            static float Contrast(Color first, Color second) {
+                static float Channel(float value) => value <= .04045f ? value / 12.92f : Mathf.Pow((value + .055f) / 1.055f, 2.4f);
+                static float Luminance(Color color) => .2126f * Channel(color.r) + .7152f * Channel(color.g) + .0722f * Channel(color.b);
+                var a = Luminance(first); var b = Luminance(second);
+                return (Mathf.Max(a, b) + .05f) / (Mathf.Min(a, b) + .05f);
+            }
+        }
         [Test] public void StatsUseRollingFrameTimesAndEvictOldHitches() {
             using var stats = new DebugStats();
             foreach (var invalid in new[] { 0f, -1f, float.NaN, float.PositiveInfinity })
@@ -358,40 +416,36 @@ namespace RiseOn.Debug.Tests {
             Assert.That(label.pickingMode, Is.EqualTo(PickingMode.Ignore));
         }
 
-        [UnityTest] public IEnumerator TesterPortraitKeepsTabRailBelowTextAndHidesDeadGameGroup() {
+        [UnityTest] public IEnumerator TesterPortraitUsesFixedGameTabAndHidesDeadGameGroup() {
             if (DebugSdk.BuildType is not DebugBuildType.Tester) yield break;
             Assert.That(DebugSdk.IsEnabled(DebugFeature.Commands), Is.True, "Use the Tester 111 fixture.");
             var entry = DebugCatalog.Elements.Single(item => item.Key.EndsWith(":RiseOn.Debug.Tests.Fixture.Async", StringComparison.Ordinal));
             Assert.That(DebugPrefs.Read(DebugPrefs.Key("pins"), "").Split('\n'), Does.Not.Contain(entry.Key), "Use clean Tester preferences.");
             var group = new DebugGroup { label = "Game", rows = new() { new DebugRow { elements = new() { entry.Key } } } };
-            var layout = new DebugLayout { tabs = new() {
-                new DebugTab { label = "Player tools" }, new DebugTab { label = "Diagnostics" },
-                new DebugTab { id = "portrait-game", label = "Game tools", groups = new() { group } }
-            } };
+            var layout = new DebugLayout { groups = new() { group } };
             Assert.That(layout.Category(entry), Does.Not.Contain("Schedule").IgnoreCase);
             var saved = new[] { DebugPrefs.Key("tab"), "RiseOn.Debug.PreferenceIndex" }
                 .Select(key => (key, exists: PlayerPrefs.HasKey(key), value: PlayerPrefs.GetString(key))).ToArray();
             VisualElement menu = null;
             try {
-                menu = DebugMenu.Render(layout, false, initialSelection: "portrait-game");
+                menu = DebugMenu.Render(layout, false, initialSelection: "game");
                 menu.style.width = 326; menu.style.right = StyleKeyword.Auto;
                 DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(menu);
-                var rail = menu.Q<ScrollView>(className: "debug-tabs");
-                var tab = menu.Q<Button>("tab-button:portrait-game");
-                var view = menu.Q("portrait-game");
+                var rail = menu.Q<VisualElement>(className: "debug-tabs");
+                var tab = menu.Q<Button>("tab-button:game");
+                var view = menu.Q("game");
                 var foldout = view.Q<Foldout>(group.id);
                 var cell = view.Q(entry.Key);
                 var empty = view.Q<Label>(className: "debug-empty");
                 var search = menu.Q<TextField>(className: "debug-search");
                 yield return new WaitForSecondsRealtime(.35f);
-                Assert.That(rail.verticalScrollerVisibility, Is.EqualTo(ScrollerVisibility.Hidden));
-                Assert.That(rail.verticalScroller.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-                Assert.That(rail.horizontalScroller.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
-                Assert.That(rail.horizontalScroller.worldBound.height, Is.InRange(1f, 6f));
+                Assert.That(rail, Is.Not.InstanceOf<ScrollView>());
+                Assert.That(menu.Query(className: "debug-tab-edge").ToList(), Is.Empty);
+                Assert.That(tab.text, Is.Empty);
+                Assert.That(tab.Q<DebugIcon>().Shape, Is.EqualTo(DebugIcon.Mark.Game));
                 Assert.That(tab.worldBound.height, Is.GreaterThanOrEqualTo(40f));
-                Assert.That(tab.worldBound.xMin, Is.GreaterThanOrEqualTo(rail.contentViewport.worldBound.xMin - 1));
-                Assert.That(tab.worldBound.xMax, Is.LessThanOrEqualTo(rail.contentViewport.worldBound.xMax + 1));
-                Assert.That(tab.worldBound.yMax, Is.LessThanOrEqualTo(rail.horizontalScroller.worldBound.yMin + 1));
+                Assert.That(tab.worldBound.xMin, Is.GreaterThanOrEqualTo(rail.worldBound.xMin - 1));
+                Assert.That(tab.worldBound.xMax, Is.LessThanOrEqualTo(rail.worldBound.xMax + 1));
                 Assert.That(rail.panel.Pick(tab.worldBound.center), Is.SameAs(tab));
                 Assert.That(foldout.value, Is.True);
                 foreach (var query in new[] { "Schedule", "aSyNc", "Schedule", "" }) {
@@ -481,8 +535,9 @@ namespace RiseOn.Debug.Tests {
             var menu = DebugMenu.Render(layout, false);
             var document = DebugToolsSdk.host.GetComponent<UIDocument>(); document.rootVisualElement.Add(menu);
             yield return null;
-            var tabs = menu.Q<ScrollView>(className: "debug-tabs").Query<Button>().ToList();
-            Assert.That(tabs.Last().text, Is.EqualTo("Others"));
+            var tabs = menu.Q<VisualElement>(className: "debug-tabs").Children().OfType<Button>().ToList();
+            CollectionAssert.AreEqual(new[] { "tab-button:pinned", "tab-button:game", "tab-button:others" }, tabs.Select(button => button.name));
+            Assert.That(tabs.Last().Q<DebugIcon>().Shape, Is.EqualTo(DebugIcon.Mark.Others));
             foreach (var key in keys) Assert.That(menu.Query<VisualElement>(key).ToList().Count, Is.EqualTo(1));
             Assert.That(Fixture.calls, Is.Zero, "Rendering must not execute actions.");
             menu.RemoveFromHierarchy();

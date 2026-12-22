@@ -90,9 +90,11 @@ namespace RiseOn.Debug.Generator {
                             var attr = parameter.GetAttributes().FirstOrDefault(a => IsAttribute(a, parameterAttribute));
                             var choices = Choices(parameter.Type, attr == null ? null : Named(attr, "Choices"), member);
                             if (choices == null) { bad = true; break; }
+                            var input = InputKind(parameter.Type, attr, parameter, choices != "null");
+                            if (input == null) { bad = true; break; }
                             var name = "input" + args.Count;
                             var schema = key + ":" + string.Join(",", method.Parameters.Select(p => p.Name + ":" + p.Type.ToDisplayString()));
-                            body.AppendLine("var " + name + " = global::RiseOn.Debug.DebugWidgets.Input<" + Full(parameter.Type) + ">(" + Quote(parameter.Name) + ", " + Quote(schema + ":" + parameter.Name) + ", " + choices + ", preview);");
+                            body.AppendLine("var " + name + " = global::RiseOn.Debug.DebugWidgets.Input<" + Full(parameter.Type) + ">(" + Quote(parameter.Name) + ", " + Quote(schema + ":" + parameter.Name) + ", " + choices + ", preview, " + input + ");");
                             body.AppendLine("form.Add(" + name + ".Element);");
                             args.Add(name + ".Value");
                         }
@@ -118,7 +120,9 @@ namespace RiseOn.Debug.Generator {
                             max = Convert.ToDouble(range.ConstructorArguments[1].Value).ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "f";
                             if (Convert.ToDouble(range.ConstructorArguments[0].Value) > Convert.ToDouble(range.ConstructorArguments[1].Value)) { Error(member, "Range minimum exceeds maximum."); continue; }
                         }
-                        body.AppendLine("return global::RiseOn.Debug.DebugWidgets.Option<" + Full(property.Type) + ">(" + Quote(label) + ", () => " + Escape(member.Name) + ", " + setter + ", " + availability + ", " + choices + ", " + min + ", " + max + ", preview);");
+                        var input = InputKind(property.Type, attribute, member, choices != "null" || range != null || property.SetMethod == null);
+                        if (input == null) continue;
+                        body.AppendLine("return global::RiseOn.Debug.DebugWidgets.Option<" + Full(property.Type) + ">(" + Quote(label) + ", () => " + Escape(member.Name) + ", " + setter + ", " + availability + ", " + choices + ", " + min + ", " + max + ", preview, " + input + ");");
                     } else if (kind is "DebugElementAttribute" && member is IMethodSymbol custom && custom.Arity is 0 && custom.Parameters.Length is 0 && SymbolEqualityComparer.Default.Equals(custom.ReturnType, visualElement)) {
                         body.AppendLine("return preview ? new global::UnityEngine.UIElements.Label(" + Quote(label + " (Play preview)") + ") : " + Escape(member.Name) + "();");
                     } else { Error(member, "Unsupported Debug member signature."); continue; }
@@ -137,6 +141,22 @@ namespace RiseOn.Debug.Generator {
                     var candidates = type.GetMembers(name);
                     if (candidates.Length is not 1 || candidates[0] is not IMethodSymbol p || !p.IsStatic || p.Arity is not 0 || p.Parameters.Length is not 0 || !SymbolEqualityComparer.Default.Equals(p.ReturnType, result)) return false;
                     call = Escape(name) + "()"; return true;
+                }
+                string InputKind(ITypeSymbol value, AttributeData declaration, ISymbol member, bool nonTextWidget) {
+                    var argument = declaration?.NamedArguments.FirstOrDefault(a => a.Key == "Input").Value;
+                    var selected = argument?.Value == null ? 0 : argument.Value.Value is int number ? number : -1;
+                    var names = new[] { "Auto", "Text", "Digits", "Integer", "Decimal" };
+                    var allowed = selected == 0 || !nonTextWidget && (value.SpecialType switch {
+                        SpecialType.System_Int32 => selected is 2 or 3,
+                        SpecialType.System_Single => selected is 4,
+                        SpecialType.System_String => selected is 1 or 2,
+                        _ => false
+                    });
+                    if (selected < 0 || selected >= names.Length || !allowed) {
+                        Error(member, "Input must match the value type: int Auto/Digits/Integer, float Auto/Decimal, string Auto/Text/Digits; bool, enum, Choices, range, and read-only widgets require Auto.");
+                        return null;
+                    }
+                    return "global::RiseOn.Debug.DebugInputKind." + names[selected];
                 }
                 string Choices(ITypeSymbol value, string provider, ISymbol member) {
                     if (provider != null) {

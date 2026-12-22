@@ -15,16 +15,14 @@ namespace RiseOn.Debug.Tests {
             var entry = DebugCatalog.Elements.First(element => element.Key.EndsWith(":RiseOn.Debug.Tests.Fixture.Async", System.StringComparison.Ordinal));
             var layout = new DebugLayout();
             const string groupId = "group-event-isolation";
-            const string tabId = "group-event-isolation-tab";
-            if (curated) layout.tabs.Add(new DebugTab { id = tabId, groups = new() {
-                new DebugGroup { id = groupId, rows = new() { new DebugRow { elements = new() { entry.Key } } } }
-            } });
+            if (curated) layout.groups.Add(
+                new DebugGroup { id = groupId, rows = new() { new DebugRow { elements = new() { entry.Key } } } });
             var preference = DebugPrefs.Key(curated ? "group:" + groupId : "category:" + layout.Category(entry));
             var saved = new[] { preference, DebugPrefs.Key("tab"), DebugPrefs.Key("pins"), "RiseOn.Debug.PreferenceIndex" }
                 .ToDictionary(key => key, key => PlayerPrefs.HasKey(key) ? PlayerPrefs.GetString(key) : null);
             VisualElement menu = null;
             Foldout Mount() {
-                menu = DebugMenu.Render(layout, false, initialSelection: curated ? tabId : "others");
+                menu = DebugMenu.Render(layout, false, initialSelection: curated ? "game" : "others");
                 DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(menu);
                 return menu.Q(entry.Key).GetFirstAncestorOfType<Foldout>();
             }
@@ -72,6 +70,40 @@ namespace RiseOn.Debug.Tests {
         }
 
 
+        [UnityTest] public IEnumerator EditorPreviewHasOnlyFixedGameAndOthersTabsAndKeepsCuratedPlacement() {
+            if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
+            var entry = DebugCatalog.Elements.First(element => element.Key.EndsWith(":RiseOn.Debug.Tests.Fixture.Async", System.StringComparison.Ordinal));
+            var group = new DebugGroup { label = "Preview group", rows = new() { new DebugRow { elements = new() { entry.Key } } } };
+            var layout = new DebugLayout { groups = new() { group } };
+            var holder = new VisualElement(); holder.style.width = 300; holder.style.height = 540;
+            DebugToolsSdk.host.GetComponent<UIDocument>().rootVisualElement.Add(holder);
+            var menu = DebugMenu.Render(layout, true, initialSelection: "game"); holder.Add(menu);
+            try {
+                var tabs = menu.Q<VisualElement>(className: "debug-tabs");
+                CollectionAssert.AreEqual(new[] { "tab-button:game", "tab-button:others" }, tabs.Children().OfType<Button>().Select(button => button.name));
+                Assert.That(tabs, Is.Not.InstanceOf<ScrollView>());
+                Assert.That(menu.Q(className: "debug-utilities"), Is.Null);
+                Assert.That(menu.Q("tab-button:pinned"), Is.Null);
+                Assert.That(menu.Query(className: "debug-tab-edge").ToList(), Is.Empty);
+                Assert.That(menu.Q("game").Q(entry.Key), Is.Not.Null);
+                Assert.That(menu.Q("others").Q(entry.Key), Is.Null, "Curated controls must not be duplicated in Others.");
+                foreach (var dark in new[] { false, true }) {
+                    DebugTheme.Apply(holder, dark); yield return null; yield return null;
+                    foreach (var id in new[] { "others", "game" }) {
+                        var button = menu.Q<Button>("tab-button:" + id);
+                        Assert.That(button.text, Is.Empty);
+                        Assert.That(button.Q<DebugIcon>().Shape, Is.EqualTo(id == "game" ? DebugIcon.Mark.Game : DebugIcon.Mark.Others));
+                        Assert.That(button.worldBound.width, Is.GreaterThanOrEqualTo(43));
+                        Assert.That(button.worldBound.xMax, Is.LessThanOrEqualTo(tabs.worldBound.xMax + 1));
+                        Submit(button); yield return new WaitForSecondsRealtime(.35f);
+                        Assert.That(tabs.Children().OfType<Button>().Single(tab => tab.ClassListContains("selected")), Is.SameAs(button));
+                        Assert.That(menu.Q(id).resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                        Assert.That(menu.Q(id == "game" ? "others" : "game").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                    }
+                }
+                Assert.That(menu.Query<VisualElement>(entry.Key).ToList().Count, Is.EqualTo(1));
+            } finally { holder.RemoveFromHierarchy(); }
+        }
         [UnityTest] public IEnumerator ThemeChangesUpdateOpenMenuAndControlsWithoutRebuilding() {
             if (DebugSdk.BuildType is DebugBuildType.Final) yield break;
             var host = DebugToolsSdk.host;

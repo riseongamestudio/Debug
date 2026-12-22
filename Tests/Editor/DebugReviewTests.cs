@@ -15,36 +15,71 @@ namespace RiseOn.Debug.Tests {
         [TestCase("C", "C", "A,B,C")]
         public void DropBeforeUsesDestinationBeforeRemovingSource(string source, string before, string expected) {
             var row = new DebugRow { elements = new() { "A", "B", "C" } };
-            var layout = new DebugLayout { tabs = new() { new DebugTab { groups = new() { new DebugGroup { rows = new() { row } } } } } };
+            var layout = new DebugLayout { groups = new() { new DebugGroup { rows = new() { row } } } };
             layout.Move(source, row, row.elements.IndexOf(before));
             Assert.That(row.elements, Is.EqualTo(expected.Split(','))); Assert.That(layout.Validate(), Is.Empty);
         }
 
         [Test] public void DropAcrossRowsAndAtEndKeepsOnePlacement() {
             var source = new DebugRow { elements = new() { "A", "B" } }; var target = new DebugRow { elements = new() { "C", "D" } };
-            var layout = new DebugLayout { tabs = new() { new DebugTab { groups = new() { new DebugGroup { rows = new() { source, target } } } } } };
+            var layout = new DebugLayout { groups = new() { new DebugGroup { rows = new() { source, target } } } };
             layout.Move("A", target, target.elements.IndexOf("D"));
             Assert.That(target.elements, Is.EqualTo(new[] { "C", "A", "D" }));
             layout.Move("C", target); Assert.That(target.elements, Is.EqualTo(new[] { "A", "D", "C" }));
             Assert.That(source.elements, Is.EqualTo(new[] { "B" })); Assert.That(layout.Validate(), Is.Empty);
         }
 
-        [TestCase("tab")] [TestCase("group")] [TestCase("row")]
+        [Test] public void GameAuthoringStoresGroupsAndButtonColumnsWithoutAuthorableTabs() {
+            var row = new DebugRow { columns = 3, elements = new() { "Game.Tool" } };
+            var group = new DebugGroup { label = "Game controls", rows = new() { row } };
+            var layout = new DebugLayout { groups = new() { group } };
+            var restored = JsonUtility.FromJson<DebugLayout>(JsonUtility.ToJson(layout));
+            Assert.That(restored.groups.Single().id, Is.EqualTo(group.id));
+            Assert.That(restored.groups.Single().rows.Single().id, Is.EqualTo(row.id));
+            Assert.That(restored.groups.Single().rows.Single().columns, Is.EqualTo(3));
+            Assert.That(restored.Placed, Is.EqualTo(new[] { "Game.Tool" }));
+            Assert.That(typeof(DebugLayout).GetField("tabs"), Is.Null);
+            Assert.That(typeof(DebugLayout).Assembly.GetType("RiseOn.Debug.DebugTab"), Is.Null);
+            Assert.That(restored.Validate(), Is.Empty);
+        }
+
+        [Test] public void DropAcrossGameGroupsRetainsBindingsAndOnePlacement() {
+            var source = new DebugRow { elements = new() { "Game.Tool" } }; var target = new DebugRow();
+            var layout = new DebugLayout { groups = new() { new DebugGroup { rows = new() { source } }, new DebugGroup { rows = new() { target } } } };
+            layout.Remember("Game.Tool", "Remembered tool", "Game assembly", "Game");
+            layout.Move("Game.Tool", target);
+            Assert.That(source.elements, Is.Empty);
+            Assert.That(target.elements, Is.EqualTo(new[] { "Game.Tool" }));
+            layout.Move("Game.Tool", null);
+            Assert.That(layout.Placed, Is.Empty);
+            Assert.That(layout.bindings.Single().label, Is.EqualTo("Remembered tool"));
+            Assert.That(layout.Validate(), Is.Empty);
+        }
+
+        [Test] public void FixedGameCannotBeRemovedAsAnAuthoringContainer() {
+            var settings = ScriptableObject.CreateInstance<DebugProjectSettings>();
+            try {
+                var before = EditorJsonUtility.ToJson(settings);
+                Assert.Throws<ArgumentException>(() => DebugSettingsProvider.RemoveLayout(settings, "game"));
+                Assert.That(EditorJsonUtility.ToJson(settings), Is.EqualTo(before));
+            } finally { UnityEngine.Object.DestroyImmediate(settings); }
+        }
+
+        [TestCase("group")] [TestCase("row")]
         public void RemovingOccupiedContainerConfirmsItsContentsAndSupportsOneUndo(string kind) {
             var settings = ScriptableObject.CreateInstance<DebugProjectSettings>();
             var row = new DebugRow { elements = new() { "Review.Orphan" } };
             var group = new DebugGroup { label = "Review group", rows = new() { row } };
-            var tab = new DebugTab { label = "Review tab", groups = new() { group } };
-            settings.tools.layout.tabs.Add(tab);
+            settings.tools.layout.groups.Add(group);
             settings.tools.layout.Remember("Review.Orphan", "Remembered label", "Review source", "Review");
-            object container = kind is "tab" ? tab : kind is "group" ? group : row;
+            object container = kind is "group" ? group : row;
             var original = EditorJsonUtility.ToJson(settings); var confirmations = 0;
             try {
                 Assert.That(DebugSettingsProvider.RemoveLayout(settings, container, (title, message) => {
                     ++confirmations;
                     Assert.That(title, Does.Contain(kind));
                     Assert.That(message, Does.Contain("1 element(s)").And.Contain("Remembered label").And.Contain("Review source").And.Contain("Review.Orphan"));
-                    if (kind is "tab") Assert.That(message, Does.Contain("Review group").And.Contain(row.id));
+                    if (kind is "group") Assert.That(message, Does.Contain("Review group").And.Contain(row.id));
                     return false;
                 }), Is.False);
                 Assert.That(EditorJsonUtility.ToJson(settings), Is.EqualTo(original));
@@ -56,11 +91,13 @@ namespace RiseOn.Debug.Tests {
             } finally { Undo.ClearUndo(settings); UnityEngine.Object.DestroyImmediate(settings); }
         }
 
-        [Test] public void EmptyContainerRemovesWithoutConfirmation() {
-            var settings = ScriptableObject.CreateInstance<DebugProjectSettings>(); var tab = new DebugTab(); settings.tools.layout.tabs.Add(tab);
+        [TestCase("group")] [TestCase("row")] public void EmptyContainerRemovesWithoutConfirmation(string kind) {
+            var settings = ScriptableObject.CreateInstance<DebugProjectSettings>(); var group = new DebugGroup(); var row = new DebugRow();
+            settings.tools.layout.groups.Add(group); if (kind == "row") group.rows.Add(row);
             try {
-                Assert.That(DebugSettingsProvider.RemoveLayout(settings, tab, (_, _) => throw new Exception("Empty tab should not prompt")), Is.True);
-                Assert.That(settings.tools.layout.tabs, Is.Empty);
+                Assert.That(DebugSettingsProvider.RemoveLayout(settings, kind == "group" ? (object)group : row, (_, _) => throw new Exception("Empty container should not prompt")), Is.True);
+                if (kind == "group") Assert.That(settings.tools.layout.groups, Is.Empty);
+                else Assert.That(group.rows, Is.Empty);
             } finally { Undo.ClearUndo(settings); UnityEngine.Object.DestroyImmediate(settings); }
         }
 
