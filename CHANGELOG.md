@@ -2,6 +2,7 @@
 
 ## [5.2.0] - 2026-12-23
 
+- Require `com.riseon.proposition` 4.0.5: 4.0.4 did not compile for Android and iOS when only `ODIN_INSPECTOR_4_1` is defined there.
 - An incomplete setup no longer stops Play Mode: it logs a warning that names the settings page. Player builds still fail.
 ## [5.1.0] - 2026-12-22
 

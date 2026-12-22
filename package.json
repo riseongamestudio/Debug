@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "com.riseon.core": "8.1.0",
-    "com.riseon.proposition": "4.0.4",
+    "com.riseon.proposition": "4.0.5",
     "com.riseon.serialization": "5.1.0",
     "com.unity.nuget.mono-cecil": "1.11.6",
     "com.unity.inputsystem": "1.19.0",
