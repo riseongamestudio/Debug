@@ -41,6 +41,7 @@ namespace RiseOn.Debug {
             if (DebugSdk.BuildType is DebugBuildType.Final) return;
             if (editorConfig == null) throw new InvalidOperationException("Debug Editor configuration provider is missing.");
             var config = editorConfig();
+            if (config == null) return; // Not configured. PlayCheck names the settings page.
             var host = new GameObject("RiseOn Debug").AddComponent<DebugHost>();
             host.Initialize(config);
 #endif

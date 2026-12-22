@@ -19,20 +19,24 @@ namespace RiseOn.Debug.Editor {
         internal const string ThemePath = "Assets/RiseOn/Debug/DebugTheme.tss";
         internal const string PanelPath = "Assets/RiseOn/Debug/DebugPanel.asset";
         static DebugCompiler() {
-            DebugToolsSdk.editorConfig = () => { Validate(); return DebugProjectSettings.Find().tools; };
-            EditorApplication.playModeStateChanged += state => {
-                if (state is not PlayModeStateChange.ExitingEditMode) return;
-                try { Validate(); if (DebugSdk.BuildType != DebugPlaySettings.instance.selection || DebugCompiled.ConfigHash != DebugProjectSettings.Find().Hash()) throw new BuildFailedException("Debug authoring or Play selection is not compiled. " + DebugApply.Label + " and wait for compilation."); }
-                catch (Exception error) { EditorApplication.isPlaying = false; UnityEngine.Debug.LogError(error.Message); }
+            DebugToolsSdk.editorConfig = () => {
+                var settings = DebugProjectSettings.Find();
+                return Issues(settings).Length is 0 && HasPanel(settings) ? settings.tools : null;
             };
+            PlayCheck.Register("Debug", DebugSettingsProvider.Page, () => {
+                Validate();
+                bool compiled = DebugSdk.BuildType == DebugPlaySettings.instance.selection && DebugCompiled.ConfigHash == DebugProjectSettings.Find().Hash();
+                return compiled ? Array.Empty<string>() : new[] { "Debug authoring or Play selection is not compiled. " + DebugApply.Label + " and wait for compilation." };
+            });
         }
+        private static bool HasPanel(DebugProjectSettings settings) => settings.tools.panel != null && settings.tools.style != null && settings.tools.panel.themeStyleSheet != null;
         internal static string[] Issues(DebugProjectSettings settings) => DebugValidation.Issues(settings);
         internal static void Validate() {
             DebugBuild.ValidateSymbols(new BuildPlayerOptions { target = EditorUserBuildSettings.activeBuildTarget });
             var settings = DebugProjectSettings.Find(); var issues = Issues(settings);
             if (issues.Length > 0) throw new BuildFailedException(string.Join("\n", issues));
             if (!IsApplied(settings)) throw new BuildFailedException(UnappliedReason(settings));
-            if (settings.tools.panel == null || settings.tools.style == null || settings.tools.panel.themeStyleSheet == null) throw new BuildFailedException("Debug panel/theme/style is missing. " + DebugApply.Label + ".");
+            if (!HasPanel(settings)) throw new BuildFailedException("Debug panel/theme/style is missing. " + DebugApply.Label + ".");
         }
         internal static void Apply(DebugProjectSettings settings) {
             Undo.RecordObject(settings, DebugApply.Label);
