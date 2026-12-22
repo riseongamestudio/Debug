@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- An incomplete setup no longer stops Play Mode: it logs a warning that names the settings page. Player builds still fail.
 ## [5.1.0] - 2026-12-22
 
 - Use fixed icon tabs for Pinned, Game and Others, with Logs and Info on the right. Place search below the tabs and remember each filter independently. Remove the reserved Stats margin.
