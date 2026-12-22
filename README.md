@@ -64,6 +64,16 @@ Install dependencies and Odin, create Debug settings, click **Apply flags and to
 
 Package commands work without a reference from a scene or game script. The Editor uses Mono.Cecil to identify generated registration methods in the managed inputs for the current build. The linker preserves those methods in Tester and Marketing players. You can remove a temporary `AlwaysLinkAssembly` declaration added solely for Debug. Existing declarations remain compatible.
 
+```csharp
+using RiseOn.Debug;
+
+// In an assembly that references RiseOn.Debug.Tools. The action appears in the debug menu.
+internal static partial class GameDebugTools {
+    [DebugAction("Log state")]
+    private static void LogState() => UnityEngine.Debug.Log("Ready");
+}
+```
+
 ## Components
 
 The child READMEs cover editor settings, runtime policy, declarations, and generated tools.
