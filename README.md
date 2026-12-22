@@ -14,20 +14,41 @@ Build type selection, compile-time flags, and typed developer tools for Unity. P
 
 ## Requirements
 
-- Unity 6000.7.0f1.
-- Licensed [Odin Inspector](https://odininspector.com).
-- `com.riseon.core` 8.0.21, `com.riseon.proposition` 4.0.4, `com.riseon.serialization` 5.0.13, Input System 1.19.0, LitMotion 2.0.2, and the Unity modules listed in `package.json`.
+| Dependency | Installation | Purpose |
+|---|---|---|
+| Unity 6000.7.0f1 or newer | Unity Hub | Editor and builds |
+| [Odin Inspector](https://odininspector.com) 4.1 | By hand from the Asset Store, before this package | Editor controls; every RiseOn package requires it |
+| `com.riseon.core` | Automatic, RiseOn registry | Editor controls |
+| `com.riseon.proposition` | Automatic, RiseOn registry | Conditions |
+| `com.riseon.serialization` | Automatic, RiseOn registry | Settings types |
+| `com.unity.nuget.mono-cecil` | Automatic, Unity registry | Reads and rewrites compiled code |
+| `com.unity.inputsystem` | Automatic, Unity registry | Open and close input |
+| `com.unity.modules.uielements` | Automatic, built into Unity | Debug menu |
+| `com.unity.modules.jsonserialize` | Automatic, built into Unity | JsonUtility |
+| `com.annulusgames.lit-motion` | Automatic, OpenUPM registry | Animation |
+| `com.unity.modules.androidjni` | Automatic, built into Unity | Android bridge |
 
 ## Installation
 
+Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep the registries and packages the project already has.
+
 <!-- riseon:self-install -->
 ```json
-{"dependencies":{"com.riseon.debug": "5.1.0"}}
+{
+  "scopedRegistries": [
+    { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
+    { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.annulusgames"] }
+  ],
+  "dependencies": {
+    "com.riseon.debug": "5.1.0"
+  }
+}
 ```
 <!-- /riseon:self-install -->
 
-Git: `https://github.com/riseongamestudio/Debug.git`  
-Local: `"com.riseon.debug": "5.1.0"`.
+Git: in Package Manager, choose **Add package from git URL** and enter `https://github.com/riseongamestudio/Debug.git`. Keep the registries above: the dependencies come from them.
+
+Local: set the dependency to a `file:` path, `"com.riseon.debug": "file:D:/path/to/Debug"`. Keep the registries above: the dependencies come from them.
 
 ## Overview
 
@@ -58,14 +79,3 @@ MIT. See [LICENSE.md](LICENSE.md).
 ## Editor build request
 
 Build validators read `DebugBuild.CurrentType` from `RiseOn.Debug.Editor`. It reports the active BuildPlayer request and defaults to Final when no request is active. The read is not a persistent setting and does not use the Play Mode selection or Development flag.
-
-
-Local package folder: `Packages/com.riseon.debug` or a local package checkout containing this package folder.
-
-Dependency installation sources: com.riseon.core, com.riseon.proposition, com.riseon.serialization, com.unity.nuget.mono-cecil, com.unity.inputsystem, com.unity.modules.uielements, com.unity.modules.jsonserialize, com.annulusgames.lit-motion and com.unity.modules.androidjni are declared in package.json and resolved from their configured registries or Unity built-ins.
-
-Git: https://github.com/riseongamestudio/Debug.git
-Local: file:../Debug
-
-Git: https://github.com/riseongamestudio/Debug.git
-Local: file:../Debug
